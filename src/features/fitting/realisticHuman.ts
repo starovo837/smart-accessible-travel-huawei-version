@@ -17,12 +17,21 @@ type Point = [
     number,
     number
 ];
+export type HandGrip = {
+    aid: 'cane' | 'crutch' | 'walker';
+    center: Point;
+    axis: Point;
+    forward: Point;
+    palm: Point;
+    radius: number;
+};
 export interface HumanAnchors {
     pelvis: Point;
     head: Point;
     shoulders: Point[];
     elbows: Point[];
     wrists: Point[];
+    grips?: (HandGrip | undefined)[];
     hips: Point[];
     knees: Point[];
     ankles: Point[];
@@ -186,8 +195,34 @@ export function poseRealisticHuman(asset: {
         const forearm = armLengths.get('lowerarm_' + side)!;
         const twist = binding.get('lowerarm_prox_' + side);
         if (twist) armLengths.set('lowerarm_prox_' + side, { axis: forearm.axis.clone().applyQuaternion(twist.rotation.clone().invert()), stretch: forearm.stretch });
-        const direction = new THREE.Vector3(...anchors.wrists[index]).sub(new THREE.Vector3(...anchors.elbows[index]));
-        setWorldRotation(bone('hand_' + side)!, palmFrame(direction, seated ? new THREE.Vector3(side === 'l' ? -1 : 1, 0, 0) : new THREE.Vector3(0, 0, 1)).multiply(palms[index]));
+        const grip = anchors.grips?.[index];
+        const direction = grip ? new THREE.Vector3(...grip.forward) : new THREE.Vector3(...anchors.wrists[index]).sub(new THREE.Vector3(...anchors.elbows[index])).normalize();
+        const thumbward = grip ? new THREE.Vector3(...grip.axis) : seated ? new THREE.Vector3(side === 'l' ? -1 : 1, 0, 0) : new THREE.Vector3(0, 0, 1);
+        setWorldRotation(bone('hand_' + side)!, palmFrame(direction, thumbward).multiply(palms[index]));
+        rig.updateMatrixWorld(true);
+        const palmDirection = grip ? new THREE.Vector3(...grip.palm) : seated ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(side === 'r' ? 1 : -1, 0, 0);
+        const hinge = direction.clone().cross(palmDirection).normalize();
+        const pointAlong = (name: string, vector: THREE.Vector3) =>
+            bone(name)!.getWorldPosition(new THREE.Vector3()).add(vector).toArray() as Point;
+        for (const [index, digit] of ['index', 'middle', 'ring', 'pinky'].entries()) {
+            const first = digit + '_01_' + side, second = digit + '_02_' + side, third = digit + '_03_' + side;
+            const bend = (degrees: number) => direction.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(degrees)))
+                .addScaledVector(palmDirection, Math.sin(THREE.MathUtils.degToRad(degrees)));
+            const stagger = index * 4;
+            aim(first, second, pointAlong(first, bend(grip ? 36 + stagger : 7 + stagger / 2)));
+            aim(second, third, pointAlong(second, bend(grip ? 105 + stagger : 17 + stagger / 2)));
+            const terminal = bone(third)!;
+            terminal.quaternion.copy(binding.get(third)!.rotation);
+            const distalCurl = new THREE.Quaternion().setFromAxisAngle(hinge, THREE.MathUtils.degToRad(grip ? 34 : 7));
+            setWorldRotation(terminal, distalCurl.multiply(terminal.getWorldQuaternion(new THREE.Quaternion())));
+            rig.updateMatrixWorld(true);
+        }
+        if (grip) {
+            const first = 'thumb_01_' + side, second = 'thumb_02_' + side, third = 'thumb_03_' + side;
+            const contact = new THREE.Vector3(...grip.center).addScaledVector(palmDirection, -.007).addScaledVector(thumbward, .019);
+            aim(first, second, contact.toArray());
+            aim(second, third, contact.addScaledVector(thumbward, -.018).addScaledVector(direction, .013).toArray());
+        }
     }
     for (const [index, side] of legSides.entries()) {
         setWorldRotation(bone('foot_' + side)!, feet[index]);

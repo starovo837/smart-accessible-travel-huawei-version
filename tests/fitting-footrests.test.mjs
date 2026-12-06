@@ -145,3 +145,51 @@ test('posed sleeve weights stay close to both elbow joints and the wrists stay a
   }
   disposeModel(asset.scene)
 })
+
+test('selecting an aid assigns a shared grip on the selected hands and curls the skinned fingers', async () => {
+  const asset = await localHuman()
+  const source = asset.scene.getObjectsByProperty('isSkinnedMesh', true).find(mesh => mesh.name.startsWith('Sam'))
+  assert.ok(source?.isSkinnedMesh)
+  const indices = source.geometry.getAttribute('skinIndex'), weights = source.geometry.getAttribute('skinWeight')
+  const cases = [
+    { aids: ['cane'], side: 'right', pose: 'standing', held: ['cane', undefined] },
+    { aids: ['wheelchair', 'cane'], side: 'left', pose: 'seated', held: [undefined, 'cane'] },
+    { aids: ['walker'], side: 'right', pose: 'standing', held: ['walker', 'walker'] },
+    { aids: ['crutch'], side: 'left', pose: 'standing', held: [undefined, 'crutch'] },
+  ]
+  for (const { held, ...options } of cases) {
+    const draft = { ...initialFitting(), ...options }
+    const { root, anchors, seated } = createFittingModel(draft)
+    assert.deepEqual(anchors.grips.map(grip => grip?.aid), held)
+    const posed = poseRealisticHuman(asset, draft, anchors, seated)
+    const relaxed = poseRealisticHuman(asset, draft, { ...anchors, grips: [] }, seated)
+    const getPositions = model => model.getObjectByName('人物-' + source.name).geometry.getAttribute('position')
+    const hand = getPositions(posed), reference = getPositions(relaxed)
+    for (const [index, grip] of anchors.grips.entries()) {
+      if (!grip) continue
+      const axis = new THREE.Vector3(...grip.axis), forward = new THREE.Vector3(...grip.forward)
+      const center = new THREE.Vector3(...grip.center), wrist = new THREE.Vector3(...anchors.wrists[index])
+      assert.ok(Math.abs(axis.dot(forward)) < 1e-6)
+      assert.ok(wrist.distanceTo(center) < .09)
+      const suffix = index === 0 ? 'r' : 'l'
+      const distalBone = new RegExp('^(index|middle|ring|pinky)_0[23]_' + suffix + '$')
+      let nearest = Infinity, changed = 0
+      const vertex = new THREE.Vector3(), original = new THREE.Vector3()
+      for (let i = 0; i < indices.count; i++) {
+        const fingerVertex = [0, 1, 2, 3].some(j =>
+          weights.getComponent(i, j) > .5 &&
+          distalBone.test(source.skeleton.bones[indices.getComponent(i, j)].name))
+        if (!fingerVertex) continue
+        vertex.fromBufferAttribute(hand, i)
+        if (vertex.distanceTo(original.fromBufferAttribute(reference, i)) > .012) changed++
+        vertex.sub(center)
+        const along = vertex.dot(axis)
+        if (Math.abs(along) <= .064) nearest = Math.min(nearest, Math.abs(vertex.addScaledVector(axis, -along).length() - grip.radius))
+      }
+      assert.ok(changed > 20, 'The selected fingers must bend in the rendered mesh')
+      assert.ok(nearest < .012, 'Fingers should reach the handle surface')
+    }
+    for (const model of [root, posed, relaxed]) disposeModel(model)
+  }
+  disposeModel(asset.scene)
+})

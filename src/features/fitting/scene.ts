@@ -1,6 +1,7 @@
 import { copyDictionary } from "../../app/copyDictionary.ts";
 import * as THREE from 'three';
 import { sceneBody, type FittingDraft } from '../../app/fitting.ts';
+import type { HandGrip } from './realisticHuman.ts';
 type Point = [
     number,
     number,
@@ -47,6 +48,13 @@ export function createFittingModel(draft: FittingDraft) {
         center: Point;
         size: Point;
     }[] = [];
+    const grips: (HandGrip | undefined)[] = [];
+    const walkerHeight = p.handleHeight / 100;
+    const walkerDepth = bodyZ + .39;
+    const walkerWidth = Math.max(.52, shoulder + .14);
+    const caneSide = draft.side === 'left' ? 1 : -1;
+    const selectedSides = draft.side === 'both' ? [-1, 1] : [caneSide];
+    const caneTip: Point = [caneSide * (shoulder * .50 + .33), .022, bodyZ + .76];
     for (const side of [-1, 1]) {
         const x = side * hip * .29, hipPoint: Point = [x, pelvisY - .035, bodyZ];
         const kneeDrop = Math.min(.025, thigh * Math.tan(THREE.MathUtils.degToRad(4)));
@@ -65,11 +73,55 @@ export function createFittingModel(draft: FittingDraft) {
         ellipsoid([ankle[0], ankle[1] - ankleAboveSole / 2, ankle[2] + .075], [.047, ankleAboveSole / 2, body.footLengthCm / 200], joint, copyDictionary.cf0da2c5295b80cb3);
         if (seated && draft.aids.includes('wheelchair'))
             footSupports.push({ center: [x, soleY - .0125, ankle[2] + .075], size: [Math.max(.14, body.footLengthCm / 100 * .48), .025, Math.max(.30, body.footLengthCm / 100 + .03)] });
-        const armStart: Point = [side * shoulder * .47, shoulderY - .05, bodyZ], wrist: Point = seated ? [side * (hip / 2 + .068), seatY + .235, bodyZ + .26] : [side * (shoulder / 2 + .025), pelvisY + .02, bodyZ + .08];
-        const forearm = body.forearmLengthCm / 100, elbow: Point = seated ? [wrist[0], wrist[1] + .025, wrist[2] - forearm] : [side * (shoulder / 2 + .055), wrist[1] + forearm, bodyZ + .035];
+        const armStart: Point = [side * shoulder * .47, shoulderY - .05, bodyZ];
+        const forearm = body.forearmLengthCm / 100;
+        let wrist: Point = seated ? [side * (hip / 2 + .068), seatY + .235, bodyZ + .26] : [side * (shoulder / 2 + .025), pelvisY + .02, bodyZ + .08];
+        let elbow: Point = seated ? [wrist[0], wrist[1] + .025, wrist[2] - forearm] : [side * (shoulder / 2 + .038), wrist[1] + forearm, bodyZ + .035];
+        const makeGrip = (aid: HandGrip['aid'], center: Point, axis: THREE.Vector3, radius: number) => {
+            axis.normalize();
+            const forward = new THREE.Vector3(0, 0, 1).addScaledVector(axis, -axis.z).normalize();
+            const palm = axis.clone().cross(forward).multiplyScalar(-side);
+            wrist = new THREE.Vector3(...center).addScaledVector(forward, -.070).addScaledVector(palm, -radius - .013).toArray();
+            const elbowRise = Math.min(forearm * .64, seated ? .050 : aid === 'walker' ? .11 : .14);
+            elbow = [side * (Math.abs(wrist[0]) + .018), wrist[1] + elbowRise,
+                wrist[2] - Math.sqrt(Math.max(.0025, forearm ** 2 - elbowRise ** 2 - .018 ** 2))];
+            return { aid, center, axis: axis.toArray(), forward: forward.toArray(), palm: palm.toArray(), radius };
+        };
+        let grip: HandGrip | undefined;
+        if (side === caneSide && draft.aids.includes('cane')) {
+            const center: Point = [side * (shoulder / 2 + .036), wrist[1] + .085, bodyZ + (seated ? .36 : .27)];
+            grip = makeGrip('cane', center, new THREE.Vector3(...center).sub(new THREE.Vector3(...caneTip)), .015);
+        } else if (selectedSides.includes(side) && draft.aids.includes('crutch')) {
+            grip = makeGrip('crutch', [side * (shoulder / 2 + .085), seated ? wrist[1] : walkerHeight, bodyZ + .23],
+                new THREE.Vector3(-side, 0, 0), .018);
+        } else if (draft.aids.includes('walker')) {
+            grip = makeGrip('walker', [side * walkerWidth / 2, walkerHeight + .025, walkerDepth - .060],
+                new THREE.Vector3(-side, 0, 0), .018);
+        }
+        grips.push(grip);
         limb(armStart, elbow, .048, copyDictionary.cdc3062b3dd760b3b);
         limb(elbow, wrist, .036, copyDictionary.c3842417fcb3c589e);
-        ellipsoid([wrist[0], wrist[1] - .025, wrist[2] + .035], [.036, .058, .026], skin, copyDictionary.c5fb6d5ffe144a7f8);
+        if (grip) {
+            const origin = new THREE.Vector3(...wrist), forward = new THREE.Vector3(...grip.forward), palm = new THREE.Vector3(...grip.palm), axis = new THREE.Vector3(...grip.axis);
+            const center = new THREE.Vector3(...grip.center);
+            const hand = ellipsoid(origin.clone().addScaledVector(forward, .036).toArray(), [.028, .035, .014], skin, copyDictionary.c5fb6d5ffe144a7f8);
+            hand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, forward, axis.clone().cross(forward)));
+            for (const position of [-.024, -.008, .008, .024]) {
+                const fingerCenter = center.clone().addScaledVector(axis, position);
+                const points = [-1.05, -.32, .42, 1.12, 1.8].map(angle => fingerCenter.clone()
+                    .addScaledVector(forward, Math.sin(angle) * (grip.radius + .006))
+                    .addScaledVector(palm, -Math.cos(angle) * (grip.radius + .006)));
+                mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 10, .006, 7), skin, [0, 0, 0], copyDictionary.c5fb6d5ffe144a7f8);
+            }
+            const thumb = [
+                origin.clone().addScaledVector(forward, .025).addScaledVector(axis, .021),
+                center.clone().addScaledVector(axis, .035).addScaledVector(palm, -.009),
+                center.clone().addScaledVector(axis, .025).addScaledVector(forward, .013).addScaledVector(palm, .014),
+            ];
+            mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(thumb), 10, .008, 7), skin, [0, 0, 0], copyDictionary.c5fb6d5ffe144a7f8);
+        } else {
+            ellipsoid([wrist[0], wrist[1] - .025, wrist[2] + .035], [.036, .058, .026], skin, copyDictionary.c5fb6d5ffe144a7f8);
+        }
         wrists.push(wrist);
         elbows.push(elbow);
         shoulders.push(armStart);
@@ -113,7 +165,7 @@ export function createFittingModel(draft: FittingDraft) {
         rod([w / 2 + .06, y - .08, z + .1], [-w / 2 - .06, y - .08, z - .17], .013, silver, copyDictionary.cb62fc6503fde2d49);
     }
     if (draft.aids.includes('walker')) {
-        const top = p.handleHeight / 100, z = bodyZ + .39, w = Math.max(.52, shoulder + .14);
+        const top = walkerHeight, z = walkerDepth, w = walkerWidth;
         for (const side of [-1, 1])
             for (const end of [-1, 1]) {
                 const x = side * w / 2, zz = z + end * .18;
@@ -122,11 +174,10 @@ export function createFittingModel(draft: FittingDraft) {
             }
         for (const side of [-1, 1]) {
             rod([side * w / 2, top, z - .18], [side * w / 2, top, z + .18], .019, blue, copyDictionary.c7fae953f7a1f8994);
-            rod([side * w / 2, top + .005, z - .08], [side * w / 2, top + .005, z + .09], .027, dark, copyDictionary.cb2de488a8fa23ecf);
+            rod([side * w / 2 - .059, top + .025, z - .060], [side * w / 2 + .059, top + .025, z - .060], .018, dark, copyDictionary.cb2de488a8fa23ecf);
         }
         rod([-w / 2, top * .75, z + .18], [w / 2, top * .75, z + .18], .016, blue, copyDictionary.cc0e6452fc0abf2fd);
     }
-    const selectedSides = draft.side === 'both' ? [-1, 1] : [draft.side === 'left' ? 1 : -1];
     for (const side of selectedSides) {
         const index = side === -1 ? 0 : 1, wrist = wrists[index], elbow = elbows[index], ankle = ankles[index];
         if (draft.aids.includes('wrist')) {
@@ -142,20 +193,28 @@ export function createFittingModel(draft: FittingDraft) {
             rod([ankle[0] - ankleR, ankle[1] + .06, ankle[2]], [ankle[0] + ankleR, ankle[1] + .06, ankle[2]], .014, dark, copyDictionary.c81d1d078aa514a10);
         }
         if (draft.aids.includes('crutch')) {
-            const foot: Point = [wrist[0] + side * .10, .035, wrist[2] + .12];
-            rod(foot, [wrist[0], elbow[1] - .03, wrist[2]], .014, silver, copyDictionary.cd7762b62140d9f6b);
-            rod([wrist[0] - side * .04, wrist[1], wrist[2]], [wrist[0] + side * .07, wrist[1], wrist[2]], .023, dark, copyDictionary.c916f6887175ba08c);
+            const grip = grips[index];
+            const handle = grip?.aid === 'crutch' ? grip.center : [wrist[0] + side * .16, wrist[1], wrist[2]];
+            const foot: Point = [handle[0] + side * .12, .035, handle[2] + .12];
+            const cuffCenter = grip?.aid === 'crutch' ? new THREE.Vector3(...wrist).lerp(new THREE.Vector3(...elbow), .73).toArray()
+                : [handle[0], handle[1] + .12, handle[2] - .12] as Point;
+            rod(foot, [handle[0] + side * .065, handle[1], handle[2]], .014, silver, copyDictionary.cd7762b62140d9f6b);
+            rod([handle[0] + side * .065, handle[1], handle[2]], cuffCenter, .014, silver, copyDictionary.cd7762b62140d9f6b);
+            rod([handle[0] - side * .057, handle[1], handle[2]], [handle[0] + side * .065, handle[1], handle[2]], .018, dark, copyDictionary.c916f6887175ba08c);
             ball(foot, .028, rubber, copyDictionary.c0516d600a0268475);
-            const cuff = ring([elbow[0], elbow[1] - .02, elbow[2] + .025], .053, .012, blue, copyDictionary.cbef1d6358b0ecc13);
-            cuff.rotation.x = Math.PI / 2;
+            const cuff = ring(cuffCenter, .053, .012, blue, copyDictionary.cbef1d6358b0ecc13);
+            cuff.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...elbow).sub(new THREE.Vector3(...wrist)).normalize());
         }
     }
-    if (draft.aids.includes('cane')) {
-        const wrist = wrists[0], tip: Point = [wrist[0] - .23, .022, wrist[2] + .56], middle: Point = [(wrist[0] + tip[0]) / 2, (wrist[1] + tip[1]) / 2, (wrist[2] + tip[2]) / 2];
-        rod(wrist, middle, .010, white, copyDictionary.caa98a03186bc255b);
-        rod(middle, tip, .010, red, copyDictionary.c9d16856801b5cdaf);
-        ball(tip, .022, white, copyDictionary.cb9cc4351e2d37d0e);
-        rod(wrist, [wrist[0], wrist[1] + .09, wrist[2] - .025], .019, dark, copyDictionary.c2be822309e7ed81d);
+    const cane = grips.find(grip => grip?.aid === 'cane');
+    if (cane) {
+        const center = new THREE.Vector3(...cane.center), axis = new THREE.Vector3(...cane.axis), tip = new THREE.Vector3(...caneTip);
+        const from = center.clone().addScaledVector(axis, -.064);
+        const middle = from.clone().lerp(tip, .73);
+        rod(from.toArray(), middle.toArray(), .009, white, copyDictionary.caa98a03186bc255b);
+        rod(middle.toArray(), caneTip, .009, red, copyDictionary.c9d16856801b5cdaf);
+        ball(caneTip, .018, white, copyDictionary.cb9cc4351e2d37d0e);
+        rod(from.toArray(), center.addScaledVector(axis, .064).toArray(), cane.radius, dark, copyDictionary.c2be822309e7ed81d);
     }
     if (draft.aids.includes('hearing'))
         for (const side of selectedSides) {
@@ -170,5 +229,5 @@ export function createFittingModel(draft: FittingDraft) {
             rod([side * hip / 2, pelvisY + .14, bodyZ + .2], [side * hip / 2, pelvisY + .18, bodyZ + .2], .003, blue, copyDictionary.c58cda373764ae00c);
     }
     const bounds = new THREE.Box3().setFromObject(root), size = bounds.getSize(new THREE.Vector3()), center = bounds.getCenter(new THREE.Vector3());
-    return { root, center, size, seated, body, placeholder, anchors: { pelvis: [0, pelvisY, bodyZ] as Point, head: [0, headY - .07, bodyZ] as Point, shoulders, elbows, wrists, hips, knees, ankles, footSupports } };
+    return { root, center, size, seated, body, placeholder, anchors: { pelvis: [0, pelvisY, bodyZ] as Point, head: [0, headY - .07, bodyZ] as Point, shoulders, elbows, wrists, grips, hips, knees, ankles, footSupports } };
 }
