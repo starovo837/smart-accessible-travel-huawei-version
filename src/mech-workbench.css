@@ -22,13 +22,13 @@
   }
 }
 
-/* 极微弱底层四牌楼光影氛围（绝不是一张割裂的横幅盒子） */
+/* 风景底图 */
 .mech-ambient-backdrop {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.16;
+  opacity: 0.34;
   mask-image: radial-gradient(ellipse 85% 68% at 50% 42%, #000 0%, transparent 78%);
   -webkit-mask-image: radial-gradient(ellipse 85% 68% at 50% 42%, #000 0%, transparent 78%);
 }
@@ -39,7 +39,7 @@
   background: transparent;
 }
 .mech-ambient-backdrop .home-cover-scene img {
-  filter: grayscale(0.75) sepia(0.32) contrast(1.15) brightness(0.72);
+  filter: saturate(.72) brightness(.75);
 }
 .mech-ambient-backdrop .home-cover-scene::before {
   display: none;
@@ -82,11 +82,6 @@
   align-items: center;
   gap: 5px;
   flex: none;
-}
-.mech-hud-actions .campus-emblem {
-  width: 28px;
-  height: 28px;
-  padding: 2px;
 }
 
 .mech-hud-btn {
@@ -824,7 +819,6 @@
 @media (max-width: 350px) {
   .screen.mech-monolith { padding: 0 8px 74px; }
   .mech-hud-title span { display: none; }
-  .mech-hud-actions .campus-emblem { display: none; }
   .mech-hud-btn { padding: 3px 7px; font-size: 0.72rem; }
   .mech-orb-3d,
   .mech-orb-3d.is-constellation {

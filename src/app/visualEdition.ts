@@ -1,3 +1,5 @@
+import { isPages } from './deployment';
+
 export type VisualEdition = 'mech' | 'native';
 
 const STORAGE_KEY = 'smart-travel-visual-edition';
@@ -13,7 +15,7 @@ export function readInitialVisualEdition(): VisualEdition {
   } catch {
     // Ignore restricted storage contexts.
   }
-  return 'mech';
+  return isPages ? 'native' : 'mech';
 }
 
 export function applyVisualEdition(edition: VisualEdition) {

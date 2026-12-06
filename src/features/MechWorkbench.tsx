@@ -2,9 +2,7 @@ import { copyDictionary } from "../app/copyDictionary.ts";
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icons';
 import { AppMark, Modal } from '../components/UI';
-import { CampusEmblem } from '../components/CampusEmblem';
 import { HomeCover } from '../components/HomeCover';
-import { heroWindow } from '../app/campusScene';
 import type { AppSettings, ModuleId } from '../app/types';
 import type { VisualEdition } from '../app/visualEdition';
 import { workbenchGroups, workbenchItems, type WorkbenchItem, type WorkbenchTarget } from '../app/workbench';
@@ -24,8 +22,6 @@ interface MechWorkbenchProps {
     onAction: (target: WorkbenchTarget, launch?: MechLaunchOrigin) => void;
     modules: ModuleId[];
     settings: AppSettings;
-    playWater: boolean;
-    onToggleWater?: () => void;
     encouragement?: ReactNode;
     telemetry?: WorkbenchTelemetry;
     onSeatWidthChange?: (value: number) => void;
@@ -43,7 +39,6 @@ interface StarLayout {
     edges: ReadonlyArray<readonly [number, number]>;
 }
 
-const AMBIENT_CALIBRATION = { ...heroWindow, height: '100%', positionY: 0.42 };
 const MICRO_TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
 const OUTER_GEAR_TEETH = Array.from({ length: 36 }, (_, i) => i * 10);
 const INNER_GEAR_TEETH = Array.from({ length: 18 }, (_, i) => i * 20);
@@ -133,8 +128,6 @@ export function MechWorkbench({
     onAction,
     modules,
     settings,
-    playWater,
-    onToggleWater,
     telemetry,
     onSeatWidthChange,
     onHelp,
@@ -282,9 +275,9 @@ export function MechWorkbench({
                 {copyDictionary.c85fd5b143dc5c320}
             </p>
 
-            {/* 底层极微弱四牌楼光影氛围，无独立卡片切割 */}
+            {/* 工作台风景背景 */}
             <div className="mech-ambient-backdrop" aria-hidden="true">
-                <HomeCover playing={playWater} calibration={AMBIENT_CALIBRATION} />
+                <HomeCover />
             </div>
 
             {/* ================= 顶部悬浮极简仪控条 ================= */}
@@ -297,7 +290,6 @@ export function MechWorkbench({
                     </div>
                 </div>
                 <div className="mech-hud-actions">
-                    <CampusEmblem />
                     {onToggleEdition && (
                         <button
                             type="button"
@@ -762,16 +754,6 @@ export function MechWorkbench({
                         ))}
                     </div>
 
-                    {onToggleWater && (
-                        <button
-                            type="button"
-                            className="button button-ghost"
-                            aria-pressed={playWater}
-                            onClick={onToggleWater}
-                        >
-                            背景水景动态：{playWater ? '已开启（点击暂停）' : '已静止（点击开启）'}
-                        </button>
-                    )}
 
                     <button
                         type="button"

@@ -2,9 +2,7 @@ import { copyDictionary } from "../app/copyDictionary.ts";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/Icons';
 import { AppMark } from '../components/UI';
-import { CampusEmblem } from '../components/CampusEmblem';
 import { HomeCover } from '../components/HomeCover';
-import { heroWindow } from '../app/campusScene';
 import type { AppSettings, ModuleId } from '../app/types';
 import { workbenchGroups, workbenchItems, type WorkbenchGroup, type WorkbenchTarget } from '../app/workbench';
 import '../workbench.css';
@@ -27,8 +25,6 @@ interface WorkbenchProps {
     onAction: (target: WorkbenchTarget) => void;
     modules: ModuleId[];
     settings: AppSettings;
-    playWater: boolean;
-    onToggleWater?: () => void;
     encouragement?: ReactNode;
     telemetry?: WorkbenchTelemetry;
     onSeatWidthChange?: (value: number) => void;
@@ -38,7 +34,6 @@ interface WorkbenchProps {
     onAgentStudio?: () => void;
 }
 
-const HERO_CALIBRATION = { ...heroWindow, height: '126px', positionY: 0.50 };
 
 function toneForTarget(target: WorkbenchTarget): 'brand' | 'urgent' | 'neutral' {
     if (target === 'help' || target === 'live-help') return 'urgent';
@@ -88,8 +83,6 @@ export function Workbench({
     onAction,
     modules,
     settings,
-    playWater,
-    onToggleWater,
     encouragement,
     telemetry,
     onSeatWidthChange,
@@ -155,7 +148,6 @@ export function Workbench({
                     <strong className="nm-brand-title">{copyDictionary.c4ec7c5b9618b5554}</strong>
                 </div>
                 <div className="nm-top-actions">
-                    <CampusEmblem />
                     {onToggleEdition && (
                         <button
                             type="button"
@@ -178,19 +170,7 @@ export function Workbench({
 
             {/* ================= 简洁实景卡片 + 清晰状态条（零压字、零悬浮杂饰） ================= */}
             <section className="nm-overview-card" aria-label="工作台概览与当前记录">
-                <HomeCover playing={playWater} calibration={HERO_CALIBRATION}>
-                    {onToggleWater && (
-                        <button
-                            type="button"
-                            className="nm-water-btn"
-                            aria-pressed={playWater}
-                            aria-label={playWater ? '暂停水景动态' : '开启水景动态'}
-                            onClick={onToggleWater}
-                        >
-                            {playWater ? '水景 · 动态' : '水景 · 静态'}
-                        </button>
-                    )}
-                </HomeCover>
+                <HomeCover />
 
                 <div className="nm-overview-head">
                     <div>

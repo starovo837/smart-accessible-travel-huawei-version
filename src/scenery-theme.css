@@ -1,9 +1,9 @@
-/* Quiet Neutral Studio Backdrop & Natural Sunlit Campus Frame */
+/* Quiet Neutral Studio Backdrop & Windmill Landscape */
 html, body { background-color: #ebedf0; }
 .app-shell { position: relative; isolation: isolate; background: transparent; }
 
 /* Desktop backdrop: clean neutral studio canvas (zero blurry blue photo soup) */
-.campus-scene {
+.scenery-scene {
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -12,7 +12,7 @@ html, body { background-color: #ebedf0; }
   isolation: isolate;
   background: #ebedf0;
 }
-.campus-scene img {
+.scenery-scene img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -23,14 +23,14 @@ html, body { background-color: #ebedf0; }
   transform: scale(1.06);
   opacity: 0.05;
 }
-.campus-scene::after {
+.scenery-scene::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, rgba(235, 237, 240, 0.82), rgba(235, 237, 240, 0.94));
 }
 
-/* HomeCover: Natural Full-Color Sunlit Campus Strip + Live Fountain Projection */
+/* HomeCover: Decorative Windmill Cover */
 .home-cover {
   position: relative;
   isolation: isolate;
@@ -41,7 +41,7 @@ html, body { background-color: #ebedf0; }
   background: #1f2933;
 }
 .home-cover-scene,
-.home-cover-scene :is(img, canvas) {
+.home-cover-scene img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -51,13 +51,11 @@ html, body { background-color: #ebedf0; }
 .home-cover-scene { isolation: isolate; z-index: 0; }
 .home-cover-scene img {
   object-fit: cover;
+  object-position: 72% 47%;
   filter: saturate(1.02) contrast(1.02);
   opacity: 1;
 }
-.home-cover-scene canvas {
-  mix-blend-mode: screen;
-  opacity: 0.85;
-}
+
 
 /* Minimal top-right protection scrim only; no heavy black text overlay */
 .home-cover-scene::before {
@@ -128,12 +126,12 @@ html, body { background-color: #ebedf0; }
 
 @media (max-width: 520px) {
   html, body { background-color: var(--bg-canvas); }
-  .campus-scene { display: none; }
+  .scenery-scene { display: none; }
 }
 
 @media (forced-colors: active) {
-  .campus-scene { display: none; }
-  .home-cover-scene canvas, .home-cover-scene::before { display: none; }
+  .scenery-scene { display: none; }
+  .home-cover-scene::before { display: none; }
   .app-shell,
   .app-shell .app-frame,
   .app-shell.fit-wide-shell .app-frame {
@@ -141,7 +139,3 @@ html, body { background-color: #ebedf0; }
     background-color: Canvas;
   }
 }
-
-.campus-credit { margin-top: 24px; color: var(--ink-secondary); font-size: .86rem; line-height: 1.75; }
-.campus-credit summary { padding-block: 12px; min-height: 48px; cursor: pointer; }
-.campus-credit a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }

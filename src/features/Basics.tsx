@@ -1,5 +1,4 @@
 import { copyDictionary } from "../app/copyDictionary.ts";
-import { CampusEmblem } from '../components/CampusEmblem';
 import { useState } from 'react';
 import { Icon } from '../components/Icons';
 import { AppMark, PageHeader, PrimaryButton, ProgressDots } from '../components/UI';
@@ -16,7 +15,7 @@ const allModules: ModuleId[] = ['vision', 'hearing', 'mobility', 'speech', 'cogn
 export function Welcome({ onSelect }: {
     onSelect: () => void;
 }) {
-    return <section className="screen welcome-screen"><div className="welcome-top"><AppMark /><span className="brand-name">{copyDictionary.c4ec7c5b9618b5554}</span><CampusEmblem /></div><div className="welcome-hero"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-illustration"><Icon name="wheelchair" size={74}/><Icon name="train" size={42}/></div><h1>{copyDictionary.cd38ce61c2ad725f8}<br /><strong>{copyDictionary.c26cf9cfec6c7a23d}</strong></h1><p>{copyDictionary.cdbbee19c94b2d11a}</p></div><div className="welcome-actions"><PrimaryButton icon="list" onClick={onSelect}>{copyDictionary.c0fa856a2456fea85}<Icon name="chevron" size={20}/></PrimaryButton></div><p className="support-note"><Icon name="lock" size={16}/>{copyDictionary.c70f1bd93b08a2f7f}</p></section>;
+    return <section className="screen welcome-screen"><div className="welcome-top"><AppMark /><span className="brand-name">{copyDictionary.c4ec7c5b9618b5554}</span></div><div className="welcome-hero"><div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/><div className="hero-illustration"><Icon name="wheelchair" size={74}/><Icon name="train" size={42}/></div><h1>{copyDictionary.cd38ce61c2ad725f8}<br /><strong>{copyDictionary.c26cf9cfec6c7a23d}</strong></h1><p>{copyDictionary.cdbbee19c94b2d11a}</p></div><div className="welcome-actions"><PrimaryButton icon="list" onClick={onSelect}>{copyDictionary.c0fa856a2456fea85}<Icon name="chevron" size={20}/></PrimaryButton></div><p className="support-note"><Icon name="lock" size={16}/>{copyDictionary.c70f1bd93b08a2f7f}</p></section>;
 }
 export function SelectSituation({ modules, toggleModule, onNext, onBack, title = copyDictionary.c0fa856a2456fea85, subtitle = copyDictionary.c430fb993580139b2 }: {
     modules: ModuleId[];
@@ -43,8 +42,6 @@ interface HomeProps {
     onToggleEdition?: () => void;
     onMechLaunch?: (launch: MechLaunchOrigin, run: () => void) => void;
     onAgentStudio?: () => void;
-    playWater: boolean;
-    onToggleWater?: () => void;
     modules: ModuleId[];
     settings: AppSettings;
     encouragement?: import('react').ReactNode;
@@ -63,7 +60,7 @@ interface HomeProps {
     onAbout: () => void;
     onTool: (id: SupportToolId) => void;
 }
-export function Home({ visualEdition = 'mech', onToggleEdition, onMechLaunch, onAgentStudio, modules, settings, playWater, onToggleWater, encouragement, telemetry, onSeatWidthChange, onHelp, onNeeds, onFitting, onProduct, onTravel, onAssistant, onProfile, onDevices, onOffline, onChoose, onAbout, onTool }: HomeProps) {
+export function Home({ visualEdition = 'mech', onToggleEdition, onMechLaunch, onAgentStudio, modules, settings, encouragement, telemetry, onSeatWidthChange, onHelp, onNeeds, onFitting, onProduct, onTravel, onAssistant, onProfile, onDevices, onOffline, onChoose, onAbout, onTool }: HomeProps) {
     const dispatchTarget = (target: WorkbenchTarget) => {
         switch (target) {
             case 'fitting':
@@ -109,9 +106,9 @@ export function Home({ visualEdition = 'mech', onToggleEdition, onMechLaunch, on
         else onAgentStudio();
     };
     if (visualEdition === 'mech') {
-        return <MechWorkbench modules={modules} settings={settings} playWater={playWater} onToggleWater={onToggleWater} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} visualEdition={visualEdition} onToggleEdition={onToggleEdition} onAgentStudio={openAgentStudioWithPortal} onAction={onMechAction}/>;
+        return <MechWorkbench modules={modules} settings={settings} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} visualEdition={visualEdition} onToggleEdition={onToggleEdition} onAgentStudio={openAgentStudioWithPortal} onAction={onMechAction}/>;
     }
-    return <Workbench modules={modules} settings={settings} playWater={playWater} onToggleWater={onToggleWater} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} onToggleEdition={onToggleEdition} onAgentStudio={onAgentStudio} onAction={dispatchTarget}/>;
+    return <Workbench modules={modules} settings={settings} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} onToggleEdition={onToggleEdition} onAgentStudio={onAgentStudio} onAction={dispatchTarget}/>;
 }
 export function ProductInput({ input, setInput, value, setValue, error, loading, onStart, onBack, initialQuery }: {
     input: 'link' | 'image';

@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 import { runTravelCopyGuard } from './assert-travel-copy.mjs'
 
-const base = process.argv[2] ?? '/smart-accessible-travel-web/'
+const base = process.argv[2] ?? '/smart-accessible-travel-huawei-version/'
 if (!/^\/(?:[a-z0-9][a-z0-9-]*\/)*$/i.test(base)) throw Error('Expected an absolute GitHub Pages site path.')
 process.env.VITE_DEPLOYMENT = 'pages'
 process.env.SAI_ASSET_BASE = base
