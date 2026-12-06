@@ -18,7 +18,7 @@ type Point = [
     number
 ];
 export type HandGrip = {
-    aid: 'cane' | 'crutch' | 'walker';
+    aid: 'cane' | 'crutch' | 'walker' | 'rollator' | 'joystick';
     center: Point;
     axis: Point;
     forward: Point;
@@ -209,8 +209,10 @@ export function poseRealisticHuman(asset: {
             const bend = (degrees: number) => direction.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(degrees)))
                 .addScaledVector(palmDirection, Math.sin(THREE.MathUtils.degToRad(degrees)));
             const stagger = index * 4;
-            aim(first, second, pointAlong(first, bend(grip ? 36 + stagger : 7 + stagger / 2)));
-            aim(second, third, pointAlong(second, bend(grip ? 105 + stagger : 17 + stagger / 2)));
+            const firstBend = grip?.aid === 'joystick' ? 20 : grip ? 36 : 7;
+            const secondBend = grip?.aid === 'joystick' ? 55 : grip ? 105 : 17;
+            aim(first, second, pointAlong(first, bend(firstBend + stagger)));
+            aim(second, third, pointAlong(second, bend(secondBend + stagger)));
             const terminal = bone(third)!;
             terminal.quaternion.copy(binding.get(third)!.rotation);
             const distalCurl = new THREE.Quaternion().setFromAxisAngle(hinge, THREE.MathUtils.degToRad(grip ? 34 : 7));

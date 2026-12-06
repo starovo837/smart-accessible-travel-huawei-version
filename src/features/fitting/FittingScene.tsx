@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { aidOptions, filledMeasurements, type FittingDraft } from '../../app/fitting';
+import { aidOptions, filledMeasurements, fittingAidState, type FittingDraft } from '../../app/fitting';
 import { createFittingModel, disposeModel } from './scene';
 import { realisticHuman, type LegDiagnostics } from './realisticHuman';
 function download(blob: Blob, name: string) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
@@ -12,10 +12,10 @@ interface Props {
     onView: (view: FittingDraft['view']) => void;
     onDimensions: () => void;
     onTogglePose: (seated: boolean) => void;
+    onToggleFold: () => void;
 }
-export default function FittingScene({ draft, onView, onDimensions, onTogglePose }: Props) {
-    const wheelchair = draft.aids.includes('wheelchair');
-    const seated = draft.pose === 'seated' || draft.pose === 'auto' && wheelchair;
+export default function FittingScene({ draft, onView, onDimensions, onTogglePose, onToggleFold }: Props) {
+    const { chair, seated, folded, rollator } = fittingAidState(draft);
     const host = useRef<HTMLDivElement>(null), runtime = useRef<{
         renderer: THREE.WebGLRenderer;
         scene: THREE.Scene;
@@ -27,6 +27,7 @@ export default function FittingScene({ draft, onView, onDimensions, onTogglePose
     view.current = draft.view;
     onViewRef.current = onView;
     const [error, setError] = useState(''), [epoch, setEpoch] = useState(0), [message, setMessage] = useState(''), [ready, setReady] = useState(false), [humanStatus, setHumanStatus] = useState('loading');
+    const [foldedSize, setFoldedSize] = useState('');
     useEffect(() => {
         const node = host.current;
         if (!node)
@@ -109,6 +110,14 @@ export default function FittingScene({ draft, onView, onDimensions, onTogglePose
         rt.model = model.root;
         rt.scene.add(model.root);
         rt.controls.target.copy(model.center);
+        if (model.folded) {
+            setFoldedSize([model.size.z, model.size.x, model.size.y].map(metres => Math.ceil(metres * 100)).join(' × '));
+            setHumanStatus('equipment');
+            rt.camera.position.copy(new THREE.Vector3().setFromSpherical(new THREE.Spherical(1.85, view.current.polar, view.current.azimuth)).add(model.center));
+            rt.controls.update();
+            rt.render();
+            return;
+        }
         rt.controls.target.y = Math.max(.65, model.center.y);
         let cancelled = false;
         setHumanStatus('loading');
@@ -125,7 +134,7 @@ export default function FittingScene({ draft, onView, onDimensions, onTogglePose
         rt.controls.update();
         rt.render();
         return () => { cancelled = true; };
-    }, [draft.body, draft.parameters, draft.aids, draft.pose, draft.side, draft.showDimensions, epoch, ready]);
+    }, [draft.body, draft.parameters, draft.aids, draft.pose, draft.side, draft.showDimensions, draft.foldedTransportChair, epoch, ready]);
     const changeView = (angle?: number, polar?: number, zoom = 1) => { const rt = runtime.current; if (!rt)
         return; const r = THREE.MathUtils.clamp(rt.camera.position.distanceTo(rt.controls.target) * zoom, 1.3, 7), a = angle ?? rt.controls.getAzimuthalAngle(), p = THREE.MathUtils.clamp(polar ?? rt.controls.getPolarAngle(), .1, Math.PI * .88); rt.camera.position.copy(new THREE.Vector3().setFromSpherical(new THREE.Spherical(r, p, a)).add(rt.controls.target)); rt.controls.update(); rt.render(); onViewRef.current({ azimuth: a, polar: p, distance: r }); };
     const exportModel = async () => { try {
@@ -146,12 +155,13 @@ export default function FittingScene({ draft, onView, onDimensions, onTogglePose
         event.preventDefault();
         changeView(rt.controls.getAzimuthalAngle() + (event.key === 'ArrowLeft' ? -.15 : event.key === 'ArrowRight' ? .15 : 0), rt.controls.getPolarAngle() + (event.key === 'ArrowUp' ? -.12 : event.key === 'ArrowDown' ? .12 : 0), ['+', '='].includes(event.key) ? .88 : event.key === '-' ? 1.12 : 1);
     } }} tabIndex={0} aria-describedby="fit-scene-instructions">
-      <div className="fit-stage-label"><strong>{filledMeasurements(draft.body) ? copyDictionary.c8f3899a2679841a0 + filledMeasurements(draft.body) + copyDictionary.cd28f507c378bda7a : copyDictionary.cd823b8321fd32376}</strong><span>{seated ? (wheelchair ? copyDictionary.fittingWheelchairPose : copyDictionary.c9f5a6eca33997fcf) : copyDictionary.c2c61b1b954017a17} · {labels}</span></div>
-      {draft.showDimensions && <span className="fit-dimension-label">{copyDictionary.ce300d30f3ee35678}{draft.body.hipWidthCm ? draft.body.hipWidthCm + copyDictionary.c9c049b764b7ce8e5 : copyDictionary.c39c2d154f265d62c}</span>}
+      <div className="fit-stage-label"><strong>{folded ? copyDictionary.fittingFoldedExampleSize : filledMeasurements(draft.body) ? copyDictionary.c8f3899a2679841a0 + filledMeasurements(draft.body) + copyDictionary.cd28f507c378bda7a : copyDictionary.cd823b8321fd32376}</strong><span>{folded ? foldedSize + ' cm' : (seated ? (chair ? copyDictionary.fittingWheelchairPose : copyDictionary.c9f5a6eca33997fcf) : copyDictionary.c2c61b1b954017a17) + ' · ' + labels}</span></div>
+      {draft.showDimensions && !folded && <span className="fit-dimension-label">{copyDictionary.ce300d30f3ee35678}{draft.body.hipWidthCm ? draft.body.hipWidthCm + copyDictionary.c9c049b764b7ce8e5 : copyDictionary.c39c2d154f265d62c}</span>}
       {error && <div className="fit-render-fallback"><strong>{copyDictionary.c8b0af74ae57ea3db}</strong><p>{error}</p><button onClick={() => setEpoch(n => n + 1)}>{copyDictionary.ccf06137e9b79ddf2}</button></div>}
-      <span className="fit-stage-footnote" data-human-status={humanStatus}>{humanStatus === 'loading' ? copyDictionary.c33fd0f98efe9b386 : humanStatus === 'fallback' ? copyDictionary.cfce6d5c3748be368 : copyDictionary.c2560cc7edddabbd3}</span>
+      <span className="fit-stage-footnote" data-human-status={humanStatus}>{folded ? copyDictionary.fittingPhysicalCheck : humanStatus === 'loading' ? copyDictionary.c33fd0f98efe9b386 : humanStatus === 'fallback' ? copyDictionary.cfce6d5c3748be368 : copyDictionary.c2560cc7edddabbd3}</span>
     </div>
-    <button type="button" className="fit-pose-switch" onClick={() => onTogglePose(!seated || !wheelchair)}>{seated && wheelchair ? copyDictionary.fittingSwitchToStanding : copyDictionary.fittingSwitchToWheelchair}</button>
+    {!folded && <button type="button" className="fit-pose-switch" onClick={() => onTogglePose(!seated || (!chair && !rollator))}>{seated && (chair || rollator) ? copyDictionary.fittingSwitchToStanding : rollator ? copyDictionary.fittingSitOnRollator : copyDictionary.fittingSwitchToWheelchair}</button>}
+    {chair === 'transport-chair' && <button type="button" className="fit-pose-switch" onClick={onToggleFold}>{folded ? copyDictionary.fittingUnfoldChair : copyDictionary.fittingFoldChair}</button>}
     <div className="fit-view-buttons" role="group" aria-label={copyDictionary.c7c41c9531bfcfcba}>{[[copyDictionary.c740f5e8102e08ac4, 0, 1.35], [copyDictionary.c3a8dda67461c4cd7, Math.PI / 2, 1.35], [copyDictionary.c2d270b6ce44abc13, Math.PI, 1.35], [copyDictionary.c6bed5124a74b2db3, 0, .15]].map(([label, a, p]) => <button key={label} disabled={!ready} onClick={() => { changeView(Number(a), Number(p)); setMessage(copyDictionary.c3df4294a9bed4927 + label + copyDictionary.c89c3e9d8bd813948); }}>{label}</button>)}</div>
     <div className="fit-camera-tools"><button disabled={!ready} aria-label={copyDictionary.cbb5a023c87ccf0b6} onClick={() => changeView(undefined, undefined, 1.15)}>−</button><p id="fit-scene-instructions">{copyDictionary.cfaba3bd2ac4526de}<br /><small>{copyDictionary.cb83e3e5ca59b089a}</small></p><button disabled={!ready} aria-label={copyDictionary.c47ad98450ff8191f} onClick={() => changeView(undefined, undefined, .87)}>＋</button><button disabled={!ready} onClick={() => { changeView(.65, 1.28, 3.15 / (runtime.current?.camera.position.distanceTo(runtime.current.controls.target) ?? 3.15)); setMessage(copyDictionary.cbd92b9497cf7e912); }}>{copyDictionary.c95ac0ce3b08bf57c}</button></div>
     <details className="fit-scene-details"><summary>{copyDictionary.c5dfc189fa48e4ab3}</summary><p>{copyDictionary.c1b529dbff6682e00}{labels}。{filledMeasurements(draft.body)}{copyDictionary.c5a0c00f04f5a59a2}</p><label className="switch-line"><input type="checkbox" checked={draft.showDimensions} onChange={onDimensions}/>{copyDictionary.c147f26f7ec288a37}</label><div className="fit-inline-actions"><button disabled={!ready || humanStatus === 'loading'} onClick={exportModel}>{copyDictionary.c74d0dea901273931}</button><button disabled={!ready} onClick={() => { const rt = runtime.current; if (!rt)

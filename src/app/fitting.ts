@@ -21,11 +21,19 @@ export const aidOptions = [
     { id: 'walker', label: copyDictionary.c7f290bf710fb3e79, query: copyDictionary.c6358c8a44255e7f7, type: 'walker' },
     { id: 'crutch', label: copyDictionary.cd7762b62140d9f6b, query: copyDictionary.cf1537613c4b95525, type: 'crutches' },
     { id: 'cane', label: copyDictionary.cbc4a33ffc596d34c, query: copyDictionary.cf454568a95440414, type: 'cane' },
-    { id: 'hearing', label: copyDictionary.ccf769172aafe5cac, query: copyDictionary.ccf769172aafe5cac, type: 'hearing-aid' },
-    { id: 'wrist', label: copyDictionary.cf5609edbd587195e, query: copyDictionary.c5365c4c781ecfc41, type: 'other' },
-    { id: 'ankle', label: copyDictionary.cdc78473a7e1b0a10, query: copyDictionary.ce6b12da5bdeaa9c9, type: 'other' },
+    { id: 'power-chair', label: copyDictionary.fittingPowerChair, query: copyDictionary.fittingPowerChair, type: 'wheelchair' },
+    { id: 'rollator', label: copyDictionary.fittingRollator, query: copyDictionary.fittingRollator, type: 'rollator' },
+    { id: 'transport-chair', label: copyDictionary.fittingTransportChair, query: copyDictionary.fittingTransportChair, type: 'manual-wheelchair' },
 ] as const;
 export type AidId = typeof aidOptions[number]['id'];
+export const isFittingChair = (id: AidId) => id === 'wheelchair' || id === 'power-chair' || id === 'transport-chair';
+export const hasWheeledFrame = (id: AidId) => isFittingChair(id) || id === 'rollator' || id === 'walker';
+export function fittingAidState({ aids, pose, foldedTransportChair }: Pick<FittingDraft, 'aids' | 'pose' | 'foldedTransportChair'>) {
+    const chair = aids.find(isFittingChair);
+    const rollator = !chair && aids.includes('rollator');
+    const folded = chair === 'transport-chair' && foldedTransportChair === true;
+    return { chair, rollator, folded, seated: !folded && (pose === 'seated' || pose === 'auto' && Boolean(chair)) };
+}
 export interface DesignParameters {
     seatWidth: number;
     seatDepth: number;
@@ -70,6 +78,7 @@ export interface FittingDraft {
         distance: number;
     };
     showDimensions: boolean;
+    foldedTransportChair?: boolean;
     tab: 'fit' | 'shop' | 'travel';
     candidates: FitCandidate[];
     selectedCandidate: string;
@@ -141,7 +150,7 @@ export function readFitting(raw: string | null): FittingDraft | null {
             if (typeof n === 'number' && Number.isFinite(n))
                 view[key] = key === 'polar' ? Math.min(2.8, Math.max(.1, n)) : key === 'distance' ? Math.min(7, Math.max(1.3, n)) : n % (Math.PI * 2);
         }
-        return { ...base, allowSave: true, updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0, body, parameters, view, aids: Array.isArray(data.aids) ? [...new Set<AidId>(data.aids.filter((id: AidId) => aidOptions.some(a => a.id === id)))] : base.aids, measurementSource: ['self', 'assisted', 'professional'].includes(data.measurementSource) ? data.measurementSource : 'unknown', pose: ['seated', 'standing'].includes(data.pose) ? data.pose : 'auto', side: ['left', 'both'].includes(data.side) ? data.side : 'right', tab: ['shop', 'travel'].includes(data.tab) ? data.tab : 'fit', showDimensions: data.showDimensions === true, candidates, selectedCandidate: text(data.selectedCandidate), notes: text(data.notes, 1500), transport: { ...base.transport, ...Object.fromEntries(['lengthCm', 'widthCm', 'heightCm', 'weightKg', 'batteryWh'].map(key => [key, text(data.transport?.[key], 8)])), batteryType: ['none', 'lithium', 'other'].includes(data.transport?.batteryType) ? data.transport.batteryType : 'unknown', source: text(data.transport?.source, 500), confirmed: data.transport?.confirmed === true } };
+        return { ...base, allowSave: true, updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0, body, parameters, view, aids: Array.isArray(data.aids) ? [...new Set<AidId>(data.aids.filter((id: AidId) => aidOptions.some(a => a.id === id)))] : base.aids, measurementSource: ['self', 'assisted', 'professional'].includes(data.measurementSource) ? data.measurementSource : 'unknown', pose: ['seated', 'standing'].includes(data.pose) ? data.pose : 'auto', side: ['left', 'both'].includes(data.side) ? data.side : 'right', tab: ['shop', 'travel'].includes(data.tab) ? data.tab : 'fit', showDimensions: data.showDimensions === true, foldedTransportChair: data.foldedTransportChair === true, candidates, selectedCandidate: candidates.some(candidate => candidate.id === data.selectedCandidate) ? text(data.selectedCandidate) : '', notes: text(data.notes, 1500), transport: { ...base.transport, ...Object.fromEntries(['lengthCm', 'widthCm', 'heightCm', 'weightKg', 'batteryWh'].map(key => [key, text(data.transport?.[key], 8)])), batteryType: ['none', 'lithium', 'other'].includes(data.transport?.batteryType) ? data.transport.batteryType : 'unknown', source: text(data.transport?.source, 500), confirmed: data.transport?.confirmed === true } };
     }
     catch {
         return null;
@@ -159,7 +168,7 @@ export function compareCandidate(draft: FittingDraft, candidate: FitCandidate) {
     if (candidate.aid !== primary)
         checks.push({ label: copyDictionary.cd72e6c3037c8aabb, state: 'mismatch', detail: copyDictionary.c86811412519c7307 });
     const trusted = candidate.confirmed && !candidate.sample && Boolean(candidate.source.trim()) && Number.isFinite(Date.parse(candidate.checkedAt));
-    if (primary === 'wheelchair')
+    if (isFittingChair(primary))
         for (const [key, target, label] of [['seatWidth', draft.parameters.seatWidth, copyDictionary.ce1249c66d4ce28c8], ['seatDepth', draft.parameters.seatDepth, copyDictionary.c3c23af9fdf19f8aa]] as const) {
             const value = number(candidate[key]);
             checks.push(!trusted || value === undefined ? { label, state: 'unknown', detail: copyDictionary.c72ab14834f76efcf } : { label, state: value === target ? 'pass' : 'mismatch', detail: copyDictionary.ceac5649244ef2c3e + value + copyDictionary.c1c993ba25cf5dc98 + target + copyDictionary.cb5039c325d7107d6 + (value === target ? copyDictionary.c4ee61cef30f1a283 : copyDictionary.ccc8b0582da459295 + Math.abs(value - target) + copyDictionary.c61ec313ef24c106e) + copyDictionary.ceb0d5884569b398e });
@@ -168,7 +177,7 @@ export function compareCandidate(draft: FittingDraft, candidate: FitCandidate) {
     checks.push(!trusted || weight === undefined || load === undefined ? { label: copyDictionary.c1637e6db9b6004ec, state: 'unknown', detail: copyDictionary.c7560f627d6e8ac7f } : { label: copyDictionary.c1637e6db9b6004ec, state: load < weight ? 'mismatch' : 'pass', detail: copyDictionary.cbf54da3fb1be0478 + weight + copyDictionary.c52e7ba0a653a92f4 + load + copyDictionary.c131ed734290d30f3 + (load < weight ? copyDictionary.c56955f3d79bb4082 : copyDictionary.c7cf2b91eaf9d6a4a) + copyDictionary.ceb0d5884569b398e });
     const mismatch = checks.filter(c => c.state === 'mismatch').length, known = checks.filter(c => c.state !== 'unknown').length;
     const excluded = candidate.aid !== primary || Boolean(trusted && weight !== undefined && load !== undefined && load < weight);
-    const distance = trusted && primary === 'wheelchair' ? (['seatWidth', 'seatDepth'] as const).reduce((sum, key) => { const value = number(candidate[key]); return sum + (value === undefined ? 0 : Math.abs(value - draft.parameters[key])); }, 0) : 0;
+    const distance = trusted && isFittingChair(primary) ? (['seatWidth', 'seatDepth'] as const).reduce((sum, key) => { const value = number(candidate[key]); return sum + (value === undefined ? 0 : Math.abs(value - draft.parameters[key])); }, 0) : 0;
     return { candidate, checks, mismatch, known, excluded, distance, label: excluded ? copyDictionary.c76efbf6bb3f92b68 : !trusted ? copyDictionary.c4701325d17ee3eca : mismatch ? copyDictionary.c73c2c161c71408f7 : known < checks.length ? copyDictionary.ce6e45cba6a426e5b : copyDictionary.c8fc8f7161202cf40 };
 }
 export function rankedCandidates(draft: FittingDraft) { return draft.aids.length ? draft.candidates.map(c => compareCandidate(draft, c)).sort((a, b) => Number(a.excluded) - Number(b.excluded) || Number(b.known === b.checks.length) - Number(a.known === a.checks.length) || b.known - a.known || a.mismatch - b.mismatch || a.distance - b.distance) : []; }

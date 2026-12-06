@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { initialFitting } from '../src/app/fitting.ts'
+import { aidOptions, initialFitting, readFitting, serializedFitting } from '../src/app/fitting.ts'
 import { createFittingModel, disposeModel } from '../src/features/fitting/scene.ts'
 import { poseRealisticHuman } from '../src/features/fitting/realisticHuman.ts'
 
@@ -192,4 +192,48 @@ test('selecting an aid assigns a shared grip on the selected hands and curls the
     for (const model of [root, posed, relaxed]) disposeModel(model)
   }
   disposeModel(asset.scene)
+})
+
+test('electric wheelchairs align the selected hand with the physical joystick', () => {
+  for (const [side, index] of [['right', 0], ['left', 1]]) {
+    const draft = { ...initialFitting(), aids: ['power-chair'], pose: 'seated', side }
+    const model = createFittingModel(draft)
+    const knob = model.root.children.find(node => node.userData.part === 'joystick')
+    assert.deepEqual(knob.position.toArray(), model.anchors.grips[index].center)
+    assert.equal(model.anchors.grips[index].aid, 'joystick')
+    assert.equal(model.anchors.grips[1 - index], undefined)
+    assert.equal(plates(model.root).length, 2)
+    disposeModel(model.root)
+  }
+})
+
+test('the rollator has two brakes and switches from bilateral grips to seated support', () => {
+  for (const pose of ['standing', 'seated']) {
+    const model = createFittingModel({ ...initialFitting(), aids: ['rollator'], pose })
+    assert.equal(model.root.children.filter(node => node.userData.part === 'brake-lever').length, 2)
+    assert.deepEqual(model.anchors.grips.map(grip => grip?.aid), pose === 'standing' ? ['rollator', 'rollator'] : [undefined, undefined])
+    if (pose === 'seated') assert.ok(model.anchors.footSupports.every(({ center, size }) => center[1] + size[1] / 2 === 0))
+    disposeModel(model.root)
+  }
+})
+
+test('folded transport chairs omit the rider and report the actual narrower model bounds', () => {
+  const draft = { ...initialFitting(), aids: ['transport-chair'], pose: 'seated' }
+  const open = createFittingModel(draft)
+  const closed = createFittingModel({ ...draft, foldedTransportChair: true })
+  assert.equal(open.seated, true)
+  assert.equal(closed.folded, true)
+  assert.equal(closed.seated, false)
+  assert.equal(closed.root.children.includes(closed.placeholder), false)
+  assert.ok(closed.size.x < open.size.x && closed.size.y < open.size.y)
+  assert.equal(closed.root.userData.illustrativeFoldedDimensionsCm.width, Math.ceil(closed.size.x * 100))
+  for (const model of [open, closed]) disposeModel(model.root)
+})
+
+test('stored fittings drop retired options and preserve new choices and fold state', () => {
+  const draft = { ...initialFitting(), allowSave: true, foldedTransportChair: true, aids: ['hearing', 'wrist', 'ankle', 'transport-chair'] }
+  const restored = readFitting(serializedFitting(draft))
+  assert.deepEqual(restored.aids, ['transport-chair'])
+  assert.equal(restored.foldedTransportChair, true)
+  assert.equal(aidOptions.length, 7)
 })
