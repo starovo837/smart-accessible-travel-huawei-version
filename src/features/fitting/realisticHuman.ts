@@ -111,6 +111,15 @@ export function poseRealisticHuman(asset: {
         const calf = bone('calf_' + side)!, foot = bone('foot_' + side)!;
         return calf.worldToLocal(foot.getWorldPosition(new THREE.Vector3()));
     });
+    const palmFrame = (forward: THREE.Vector3, thumbward: THREE.Vector3) => {
+        const x = forward.normalize(), z = x.clone().cross(thumbward).normalize(), y = z.clone().cross(x);
+        return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    };
+    const palms = legSides.map(side => {
+        const hand = bone('hand_' + side)!;
+        const local = (name: string) => hand.worldToLocal(bone(name + '_' + side)!.getWorldPosition(new THREE.Vector3()));
+        return palmFrame(local('middle_01'), local('index_01').sub(local('pinky_01'))).invert();
+    });
     const mixer = seated && asset.animations[0] ? new THREE.AnimationMixer(rig) : undefined;
     if (mixer) {
         mixer.clipAction(asset.animations[0]).play();
@@ -140,6 +149,16 @@ export function poseRealisticHuman(asset: {
     move('pelvis', anchors.pelvis);
     for (const { name, point } of torsoTargets)
         move(name, point.toArray() as Point);
+    const armLengths = new Map<string, { axis: THREE.Vector3; stretch: number }>();
+    const fitArmSegment = (name: string, end: string, target: Point) => {
+        const start = bone(name)!;
+        const axis = binding.get(end)!.position.clone();
+        const originalLength = axis.length();
+        const length = start.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(...target));
+        armLengths.set(name, { axis: axis.normalize(), stretch: length / originalLength - 1 });
+        aim(name, end, target);
+        move(end, target);
+    };
     for (const [index, side] of legSides.entries()) {
         if (!seated) {
             for (const joint of ['thigh', 'calf', 'foot', 'ball']) {
@@ -155,11 +174,20 @@ export function poseRealisticHuman(asset: {
         move('calf_' + side, anchors.knees[index]);
         aim('calf_' + side, 'foot_' + side, anchors.ankles[index], calfDirections[index]);
         move('foot_' + side, anchors.ankles[index]);
+        rig.traverse(node => {
+            const rest = binding.get(node.name);
+            if (!rest || !new RegExp(`^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb).*_${side}$`).test(node.name)) return;
+            node.position.copy(rest.position);
+            node.quaternion.copy(rest.rotation);
+        });
         move('upperarm_' + side, anchors.shoulders[index]);
-        aim('upperarm_' + side, 'lowerarm_' + side, anchors.elbows[index]);
-        move('lowerarm_' + side, anchors.elbows[index]);
-        aim('lowerarm_' + side, 'hand_' + side, anchors.wrists[index]);
-        move('hand_' + side, anchors.wrists[index]);
+        fitArmSegment('upperarm_' + side, 'lowerarm_' + side, anchors.elbows[index]);
+        fitArmSegment('lowerarm_' + side, 'hand_' + side, anchors.wrists[index]);
+        const forearm = armLengths.get('lowerarm_' + side)!;
+        const twist = binding.get('lowerarm_prox_' + side);
+        if (twist) armLengths.set('lowerarm_prox_' + side, { axis: forearm.axis.clone().applyQuaternion(twist.rotation.clone().invert()), stretch: forearm.stretch });
+        const direction = new THREE.Vector3(...anchors.wrists[index]).sub(new THREE.Vector3(...anchors.elbows[index]));
+        setWorldRotation(bone('hand_' + side)!, palmFrame(direction, seated ? new THREE.Vector3(side === 'l' ? -1 : 1, 0, 0) : new THREE.Vector3(0, 0, 1)).multiply(palms[index]));
     }
     for (const [index, side] of legSides.entries()) {
         setWorldRotation(bone('foot_' + side)!, feet[index]);
@@ -232,10 +260,27 @@ export function poseRealisticHuman(asset: {
             return;
         object.skeleton.update();
         const geometry = object.geometry.clone(), positions = geometry.getAttribute('position'), indices = geometry.getAttribute('skinIndex'), weights = geometry.getAttribute('skinWeight'), vertex = new THREE.Vector3();
-        const shaped = new THREE.Vector3(), blended = new THREE.Vector3();
+        const shaped = new THREE.Vector3(), blended = new THREE.Vector3(), bindVertex = new THREE.Vector3(), influence = new THREE.Vector3();
+        const segmentScales = object.skeleton.bones.map(joint => armLengths.get(joint.name));
         for (let i = 0; i < positions.count; i++) {
             vertex.fromBufferAttribute(positions, i);
-            object.applyBoneTransform(i, vertex);
+            let affected = false;
+            for (let j = 0; j < 4 && !affected; j++) affected = weights.getComponent(i, j) > 0 && Boolean(segmentScales[indices.getComponent(i, j)]);
+            if (affected) {
+                // Transform all influences in bind space so shared elbow vertices
+                // follow both bones as their segment lengths change.
+                bindVertex.copy(vertex).applyMatrix4(object.bindMatrix);
+                vertex.set(0, 0, 0);
+                for (let j = 0; j < 4; j++) {
+                    const weight = weights.getComponent(i, j);
+                    if (weight <= 0) continue;
+                    const index = indices.getComponent(i, j), segment = segmentScales[index];
+                    influence.copy(bindVertex).applyMatrix4(object.skeleton.boneInverses[index]);
+                    if (segment) influence.addScaledVector(segment.axis, influence.dot(segment.axis) * segment.stretch);
+                    vertex.addScaledVector(influence.applyMatrix4(object.skeleton.bones[index].matrixWorld), weight);
+                }
+                vertex.applyMatrix4(object.bindMatrixInverse);
+            } else object.applyBoneTransform(i, vertex);
             vertex.applyMatrix4(object.matrixWorld);
             if (appearance.approximate && indices && weights) {
                 blended.set(0, 0, 0);

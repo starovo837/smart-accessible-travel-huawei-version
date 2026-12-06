@@ -105,3 +105,43 @@ test('the default and wheelchair poses have level, supported shoes and independe
   assert.deepEqual(pose(false), standing)
   disposeModel(asset.scene)
 })
+
+test('posed sleeve weights stay close to both elbow joints and the wrists stay apart', async () => {
+  const asset = await localHuman()
+  const sources = []
+  asset.scene.getObjectByName('male_casualsuit02').traverse(mesh => { if (mesh.isSkinnedMesh) sources.push(mesh) })
+  assert.ok(sources.length > 0)
+  for (const pose of ['standing', 'seated']) {
+    const draft = initialFitting()
+    draft.pose = pose
+    if (pose === 'seated') draft.aids = ['wheelchair']
+    const model = createFittingModel(draft)
+    const human = poseRealisticHuman(asset, draft, model.anchors, model.seated)
+    const sleeves = sources.map(source => ({
+      source, fitted: human.getObjectByName('人物-' + source.name).geometry.getAttribute('position'),
+      indices: source.geometry.getAttribute('skinIndex'), weights: source.geometry.getAttribute('skinWeight'),
+    }))
+    const wrists = model.anchors.wrists.map(point => new THREE.Vector3(...point))
+    assert.ok(wrists[0].distanceTo(wrists[1]) >= .25)
+    for (const [sideIndex, side] of ['r', 'l'].entries()) {
+      const elbow = new THREE.Vector3(...model.anchors.elbows[sideIndex])
+      let nearest = Infinity
+      const vertex = new THREE.Vector3()
+      for (const { source, fitted, indices, weights } of sleeves) {
+        for (let i = 0; i < fitted.count; i++) {
+          let lowerArmWeight = 0
+          for (let j = 0; j < 4; j++) {
+            const name = source.skeleton.bones[indices.getComponent(i, j)].name
+            if (name === 'lowerarm_' + side || name === 'lowerarm_prox_' + side) lowerArmWeight += weights.getComponent(i, j)
+          }
+          if (lowerArmWeight >= .5) nearest = Math.min(nearest, elbow.distanceTo(vertex.fromBufferAttribute(fitted, i)))
+        }
+      }
+      assert.ok(nearest < .09, `${pose} ${side} forearm should reach its elbow, got ${nearest} m`)
+    }
+    assert.ok(sleeves.every(({ fitted }) => fitted.array.every(Number.isFinite)))
+    disposeModel(model.root)
+    disposeModel(human)
+  }
+  disposeModel(asset.scene)
+})
