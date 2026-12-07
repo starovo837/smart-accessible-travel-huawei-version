@@ -1,5 +1,5 @@
 export type ModuleId = 'vision' | 'hearing' | 'mobility' | 'speech' | 'cognitive' | 'chronic'
-export type Screen = 'learning' | 'welcome' | 'select' | 'consent' | 'devices' | 'home' | 'agent-studio' | 'fitting-workspace' | 'fit-shopping' | 'product-input' | 'product-result' | 'travel-input' | 'travel-result' | 'assistant' | 'profile' | 'about' | 'switch-modules' | 'privacy' | 'device-cards' | 'offline-pack' | 'life-tools' | 'support' | 'support-tool' | 'living-hub' | 'living-service' | 'living-scene'
+export type Screen = 'more' | 'learning' | 'welcome' | 'select' | 'consent' | 'devices' | 'home' | 'agent-studio' | 'fitting-workspace' | 'fit-shopping' | 'product-input' | 'product-result' | 'travel-input' | 'travel-result' | 'assistant' | 'profile' | 'about' | 'switch-modules' | 'privacy' | 'device-cards' | 'offline-pack' | 'life-tools' | 'support' | 'support-tool' | 'living-hub' | 'living-service' | 'living-scene'
 export type ConsentState = 'undecided' | 'granted' | 'skipped'
 export interface LifeData { learning?:import('./learningPlan').LearningData }
 export type DeviceType = string
@@ -57,6 +57,10 @@ export interface TravelCheckResult {
   assessment?:'conditions-met'|'assistance-required'|'information-needed'|'not-met'; missingInformation?:string[]; assessmentScope?:string;
   handling?: string; checks?: string[]; nextSteps?: string[]; sourceLinks?: { label: string; url: string }[];
   ruleEvidence?: import('./ruleCatalog').RuleDocument[];
+  optionalMissing?: string[];
+  checkSources?: string[];
+  ruleStates?: Record<string, 'current' | 'stale' | 'unverified' | undefined>;
+  ruleVerdicts?: { id: string; confidence: 'high' | 'medium' | 'low'; questions: string[]; text?: string; outcome?: 'threshold' | 'confirm' }[];
 }
 export interface ChecklistItem { id: string; label: string; detail: string; checked: boolean }
 export interface AppointmentScript { subject: string; body: string }
