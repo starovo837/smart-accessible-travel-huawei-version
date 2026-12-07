@@ -13,6 +13,8 @@ export function AboutPage({ onBack }: {
         <ul>{section.items.map(item => <li key={item}>{item}</li>)}</ul>
         {section.id === 'version' && <details className="about-updates"><summary>{copyDictionary.cf1e544300912117d}</summary><ol>{updateHistory.map(item => <li key={item.version}><strong>{item.version} · {item.date}</strong><span>{item.change}{copyDictionary.c4f24a97446f1a2db}{item.reason}。</span></li>)}</ol></details>}
       </section>)}
+      <section className="about-block"><h2>{copyDictionary.verdictAboutEvaluation}</h2><p>{copyDictionary.verdictAboutEvaluationDetail}</p><p>{copyDictionary.verdictAboutEvaluationCounts}</p></section>
+      <details className="about-block"><summary>{copyDictionary.verdictMoreHuawei}</summary><p>{copyDictionary.verdictMoreHuaweiDetail}</p></details>
     </div>
   </section>;
 }

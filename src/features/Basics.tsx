@@ -7,6 +7,7 @@ import { shoppingPlatforms, shoppingUrl } from '../app/catalog';
 import { PrivacyOptions } from './Profile';
 import type { SupportToolId } from '../app/supportCatalog';
 import { Workbench, type WorkbenchTelemetry } from './Workbench';
+import { HomeCover } from '../components/HomeCover';
 import { MechWorkbench, type MechLaunchOrigin } from './MechWorkbench';
 import type { VisualEdition } from '../app/visualEdition';
 import type { WorkbenchTarget } from '../app/workbench';
@@ -38,6 +39,9 @@ export function Consent({ modules, onConsent, onSkip, onBack, privacy, setPrivac
     return <section className="screen"><PageHeader title={copyDictionary.c1a5644fda8a75a43} subtitle={copyDictionary.c00fef93e89f57472} onBack={onBack}/><ProgressDots step={2}/><div className="consent-hero"><div className="privacy-symbol"><Icon name="lock" size={44}/></div><h2>{copyDictionary.c863640b9298bd56a}</h2><p>{copyDictionary.c0c61dc897994a9db}</p></div><div className="consent-summary"><span>{copyDictionary.c19b9a0d14d49ccfc}</span><div>{modules.map((id) => <span className="soft-chip" key={id}>{moduleMeta[id].label}</span>)}</div></div><PrivacyOptions value={privacy} onChange={setPrivacy}/><div className="consent-actions"><PrimaryButton icon="lock" onClick={onConsent}>{copyDictionary.ceedb104981a0ffb9}</PrimaryButton><PrimaryButton variant="ghost" onClick={onSkip}>{copyDictionary.c5933b79d59e1515a}</PrimaryButton></div></section>;
 }
 interface HomeProps {
+    directory?: boolean;
+    onReservation: () => void;
+    onMore: () => void;
     visualEdition?: VisualEdition;
     onToggleEdition?: () => void;
     onMechLaunch?: (launch: MechLaunchOrigin, run: () => void) => void;
@@ -60,7 +64,7 @@ interface HomeProps {
     onAbout: () => void;
     onTool: (id: SupportToolId) => void;
 }
-export function Home({ visualEdition = 'mech', onToggleEdition, onMechLaunch, onAgentStudio, modules, settings, encouragement, telemetry, onSeatWidthChange, onHelp, onNeeds, onFitting, onProduct, onTravel, onAssistant, onProfile, onDevices, onOffline, onChoose, onAbout, onTool }: HomeProps) {
+export function Home({ directory, onReservation, onMore, visualEdition = 'native', onToggleEdition, onMechLaunch, onAgentStudio, modules, settings, encouragement, telemetry, onSeatWidthChange, onHelp, onNeeds, onFitting, onProduct, onTravel, onAssistant, onProfile, onDevices, onOffline, onChoose, onAbout, onTool }: HomeProps) {
     const dispatchTarget = (target: WorkbenchTarget) => {
         switch (target) {
             case 'fitting':
@@ -105,10 +109,36 @@ export function Home({ visualEdition = 'mech', onToggleEdition, onMechLaunch, on
         if (launch && onMechLaunch) onMechLaunch(launch, onAgentStudio);
         else onAgentStudio();
     };
-    if (visualEdition === 'mech') {
-        return <MechWorkbench modules={modules} settings={settings} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} visualEdition={visualEdition} onToggleEdition={onToggleEdition} onAgentStudio={openAgentStudioWithPortal} onAction={onMechAction}/>;
+    if (directory) {
+        return <Workbench directory modules={modules} settings={settings} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onAction={dispatchTarget}/>;
     }
-    return <Workbench modules={modules} settings={settings} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} onToggleEdition={onToggleEdition} onAgentStudio={onAgentStudio} onAction={dispatchTarget}/>;
+    if (visualEdition === 'mech') {
+        return <><MechWorkbench modules={modules} settings={settings} encouragement={encouragement} telemetry={telemetry} onSeatWidthChange={onSeatWidthChange} onHelp={onHelp} onNeeds={onNeeds} visualEdition={visualEdition} onToggleEdition={onToggleEdition} onAgentStudio={openAgentStudioWithPortal} onAction={onMechAction}/><button className="nm-display-btn" onClick={onMore}>{copyDictionary.verdictHomeMore}</button></>;
+    }
+    const entries = [
+        { label: copyDictionary.verdictHomeTravel, open: onTravel, icon: 'train' },
+        { label: copyDictionary.verdictHomeFitting, open: onFitting, icon: 'cube' },
+        { label: copyDictionary.reservationTitle, open: onReservation, icon: 'list' },
+        { label: copyDictionary.verdictHomeHelp, open: onHelp, icon: 'heart' },
+        { label: copyDictionary.verdictHomeDisplay, open: onNeeds, icon: 'volume' },
+    ] as const;
+    return <section className="screen workbench-screen">
+        <header className="nm-top-bar">
+            <div className="workbench-brand"><AppMark/><strong className="nm-brand-title">{copyDictionary.c4ec7c5b9618b5554}</strong></div>
+            <button className="nm-display-btn" type="button" onClick={onMore}>{copyDictionary.verdictHomeMore}</button>
+        </header>
+        <div className="nm-overview-card">
+            <HomeCover/>
+            <div className="nm-overview-head"><div><h1>{copyDictionary.cf9e02d3c13aaa72c}</h1><p>{copyDictionary.c8323ab3d6e326e53}</p></div></div>
+        </div>
+        <ul className="nm-list-card" aria-label={copyDictionary.verdictHomeQuick}>
+            {entries.map(({ label, open, icon }) => <li key={label}><button className="nm-list-row" type="button" onClick={open}>
+                <span className="nm-row-icon" aria-hidden="true"><Icon name={icon} size={20}/></span><span className="nm-row-copy"><strong>{label}</strong></span>
+            </button></li>)}
+        </ul>
+        {!telemetry?.devicesCount && <p>{copyDictionary.verdictHomeNoDevice} <button className="text-action" onClick={onDevices}>{copyDictionary.verdictHomeAddDevice}</button></p>}
+        {encouragement && <div className="workbench-encouragement">{encouragement}</div>}
+    </section>;
 }
 export function ProductInput({ input, setInput, value, setValue, error, loading, onStart, onBack, initialQuery }: {
     input: 'link' | 'image';

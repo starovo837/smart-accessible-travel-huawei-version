@@ -9,7 +9,7 @@ export type DailyTool = typeof dailyTools[number];
 export type TravelStep = 1 | 2 | 3;
 
 const pagePaths = {
-    home: '#home', welcome: '#welcome', select: '#select', consent: '#consent',
+    home: '#home', more: '#more', welcome: '#welcome', select: '#select', consent: '#consent',
     devices: '#devices', 'device-cards': '#device-cards', profile: '#profile',
     'switch-modules': '#switch-modules', about: '#about', 'offline-pack': '#offline',
     'fitting-workspace': '#fitting', 'fit-shopping': '#compare', 'agent-studio': '#agent-studio',
@@ -64,6 +64,7 @@ export function pageFromHash(hash: string): AppPage | undefined {
 // Links opened on their own still have a safe parent within the app.
 export function defaultParent(page: AppPage): AppPage {
     switch (page.screen) {
+        case 'more': return homePage;
         case 'living-scene':
         case 'living-service': return { screen: 'living-hub' };
         case 'support-tool': return { screen: 'support' };

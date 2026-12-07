@@ -11,6 +11,20 @@
 .travel-task-result :is(button,a,input,select,summary):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .travel-query .catalog-search:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .travel-query .bottom-sticky { position: static; margin-top: 24px; padding: 18px 0; border-top: 1px solid var(--line-soft); background: transparent; }
+.travel-task-verdict { display: grid; gap: 12px; margin-block: 18px; min-width: 0; }
+.travel-task-verdict > h2 { margin: 0; overflow-wrap: anywhere; }
+.travel-task-summary {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  overflow-wrap: anywhere;
+}
+.travel-task-summary > h3 { margin-block-start: 0; }
+.travel-task-summary dd { margin-inline: 0; margin-block-end: 10px; }
+.travel-task-summary :is(details,dl) { margin-block-end: 0; }
+.travel-task-summary summary { min-height: 44px; align-content: center; cursor: pointer; }
 
 /* Boarding-pass prep card & stage cards */
 .travel-query .travel-live-preview,

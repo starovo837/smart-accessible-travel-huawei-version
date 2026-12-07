@@ -22,6 +22,7 @@ export interface WorkbenchTelemetry {
 }
 
 interface WorkbenchProps {
+    directory?: boolean;
     onAction: (target: WorkbenchTarget) => void;
     modules: ModuleId[];
     settings: AppSettings;
@@ -80,6 +81,7 @@ function ToolList({
 }
 
 export function Workbench({
+    directory,
     onAction,
     modules,
     settings,
@@ -130,7 +132,7 @@ export function Workbench({
 
     return (
         <section
-            className="screen workbench-screen"
+            className={directory ? 'workbench-screen' : 'screen workbench-screen'}
             aria-label={copyDictionary.cf9e02d3c13aaa72c}
             aria-describedby={descriptionId}
             data-large-text={isLarge}
@@ -141,6 +143,7 @@ export function Workbench({
                 {copyDictionary.c85fd5b143dc5c320}
             </p>
 
+            {!directory && <>
             {/* ================= 极简原生顶栏 ================= */}
             <header className="nm-top-bar">
                 <div className="workbench-brand">
@@ -272,6 +275,7 @@ export function Workbench({
                 )}
             </section>
 
+            </>}
             {/* ================= 原生横向分类条 + 纯白内缩分割线列表（零套娃、零九宫格） ================= */}
             <section className="nm-catalog-section" aria-label="按分类浏览全部功能">
                 <div className="nm-section-bar">
@@ -346,13 +350,13 @@ export function Workbench({
 
             {encouragement && <div className="workbench-encouragement">{encouragement}</div>}
 
-            <button type="button" className="workbench-about-link" onClick={() => onAction('about')}>
+            {!directory && <button type="button" className="workbench-about-link" onClick={() => onAction('about')}>
                 <div>
                     <strong>{copyDictionary.c0ed77920b1cd8737}</strong>
                     <span>{copyDictionary.cee5eb5a598931a07}</span>
                 </div>
                 <Icon name="chevron" size={16} strokeWidth={2} />
-            </button>
+            </button>}
         </section>
     );
 }
