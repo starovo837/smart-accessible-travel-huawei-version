@@ -1,4 +1,5 @@
 import { copyDictionary } from "../app/copyDictionary.ts";
+import { DecisionLab } from './DecisionLab'
 import { useState } from 'react';
 import { Modal, PageHeader, PrimaryButton } from '../components/UI';
 import { deviceMeta, emptyDevice, recognizeDevicePlate } from '../app/mock';
@@ -11,9 +12,10 @@ const enums: Partial<Record<CardField, [
     string,
     string
 ][]>> = { folded:[['yes',copyDictionary.travelFoldedYes],['no',copyDictionary.travelFoldedNo]], batteryType: [['none', copyDictionary.caf0bea91f489b74c], ['lithium', copyDictionary.c0cad03728e492a1a], ['other', copyDictionary.c417bdbecdc24f0d5], ['unknown', copyDictionary.ca8b0bd9c65f7fad5]], removable: [['yes', copyDictionary.c18fbe3aef725614b], ['no', copyDictionary.cb98f332026c596bb], ['unknown', copyDictionary.ca8b0bd9c65f7fad5]], batteryCount: [['1', copyDictionary.c61e4a1d39b982d87], ['2', copyDictionary.cc5ffa29b91ea521f]] };
-export function Equipment({ devices, cards, onSave, onRemove, onTravel, onBack }: {
+export function Equipment({ door,devices, cards, onSave, onRemove, onTravel, onBack }: {
     devices: Device[];
     cards: DeviceCard[];
+    door?: number;
     onSave: (card: DeviceCard) => void;
     onRemove: (id: string) => Promise<void>;
     onTravel: (card: DeviceCard) => void;
@@ -26,6 +28,7 @@ export function Equipment({ devices, cards, onSave, onRemove, onTravel, onBack }
     const editValue = (field: CardField, value: string) => { if (!draft)
         return; setDraft({ ...draft, source: 'manual', values: { ...draft.values, [field]: value }, evidence: { ...draft.evidence, [field]: { origin: 'measurement', confirmed: false, sample:sampleDeviceField(draft,field), note: copyDictionary.c6d58ec22096d1215 } } }); };
     return <section className="screen"><PageHeader title={copyDictionary.c725c307706c2ff5a} subtitle={copyDictionary.ccef938e64d680ca7} onBack={onBack}/>
+    <DecisionLab door={door} cards={cards} onTravel={onTravel}/>
     {devices.map(device => { const card = cards.find(item => item.id === device.id) ?? deviceCard(device); return <article className="record-row" key={device.id}><h2>{card.name}</h2><p>{card.prospective ? copyDictionary.c8ecf5b7f7443949f : copyDictionary.c0542b7f63404edef} · {Object.entries(card.evidence).filter(([field,item]) => item?.confirmed&&!sampleDeviceField(card,field as CardField)).length}{copyDictionary.ca7a500cddae9ccd3}</p><p>{card.dimensions || copyDictionary.c47babeed7cfbedbb} · {card.weight || copyDictionary.c15025d19325f34d6}</p><div className="action-row"><button onClick={() => { setDraft(structuredClone(card)); setStatus(''); }}>{copyDictionary.c82f9d126eec7fd2e}</button><button onClick={() => onTravel(card)}>{copyDictionary.cdf79e160c5798631}</button><button className="danger-link" onClick={() => setRemove(card.id)}>{copyDictionary.ce961c3f3e8751109}</button></div></article>; })}
     {!devices.length && <p className="empty-device">{copyDictionary.cbce4ba6a5670dfe3}</p>}
     {!draft ? <PrimaryButton onClick={() => { setDraft(deviceCard({ ...emptyDevice(), id: 'device-' + Date.now(), name: copyDictionary.c90d5ddbd7f5e112e })); setStatus(''); }}>{copyDictionary.c3aea0927d0153234}</PrimaryButton> : <form className="device-form" onSubmit={event => { event.preventDefault(); if (!validCard(draft))

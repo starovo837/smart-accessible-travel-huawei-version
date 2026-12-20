@@ -156,7 +156,27 @@ function StepDetails({ action, plan }: { action: TravelPlanAction; plan: TravelT
   </>
 }
 
+function Incident({ phone }: { phone?: string }) {
+  const d = c.decision
+  const [selected, setSelected] = useState(0)
+  const [,action,question] = d.events[selected]
+  const link = phoneLink(phone ?? '')
+  return <details className="trip-history">
+    <summary>{d.urgent}</summary>
+    <label className="trip-select">{d.stages}
+      <select value={selected} onChange={e => setSelected(Number(e.target.value))}>
+        {d.events.map(([name],i) => <option key={name} value={i}>{name}</option>)}
+      </select>
+    </label>
+    <p role="status">{action}</p>
+    <p className="trip-big-text">{question}</p>
+    <QuestionActions key={question} question={question}/>
+    {link && <a href={link}>{d.call}</a>}
+  </details>
+}
+
 interface Props {
+  phone?: string
   plan: TravelTaskPlan
   progress: Progress
   onStage: (stage: CompanionStage) => void
@@ -168,7 +188,7 @@ interface Props {
   saveFailed: boolean
 }
 
-export function TravelCompanion({ plan, progress, onStage, onToggle, onClose, onOverview, onlyNext, online, saveFailed }: Props) {
+export function TravelCompanion({ plan, progress, onStage, onToggle, onClose, onOverview, onlyNext, online, saveFailed, phone }: Props) {
   const [talking, setTalking] = useState(false)
   const [lastId, setLastId] = useState<string>()
   const { selected, sections, next, completed, done, total } = progress
@@ -210,6 +230,7 @@ export function TravelCompanion({ plan, progress, onStage, onToggle, onClose, on
         <button ref={talk} type="button" className="trip-talk" onClick={() => setTalking(true)}>
           <Icon name="message" />{t.talk}<span>{t.show}</span><Icon name="chevron" size={18} />
         </button>
+        <Incident phone={phone}/>
         {!online && <p className="trip-caption">{t.noNetwork}</p>}
         {saveFailed && <p role="alert">{c.ca70f56ef9cf83fe3}</p>}
         <section className="trip-step">

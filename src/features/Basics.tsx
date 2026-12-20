@@ -39,6 +39,7 @@ export function Consent({ modules, onConsent, onSkip, onBack, privacy, setPrivac
     return <section className="screen"><PageHeader title={copyDictionary.c1a5644fda8a75a43} subtitle={copyDictionary.c00fef93e89f57472} onBack={onBack}/><ProgressDots step={2}/><div className="consent-hero"><div className="privacy-symbol"><Icon name="lock" size={44}/></div><h2>{copyDictionary.c863640b9298bd56a}</h2><p>{copyDictionary.c0c61dc897994a9db}</p></div><div className="consent-summary"><span>{copyDictionary.c19b9a0d14d49ccfc}</span><div>{modules.map((id) => <span className="soft-chip" key={id}>{moduleMeta[id].label}</span>)}</div></div><PrivacyOptions value={privacy} onChange={setPrivacy}/><div className="consent-actions"><PrimaryButton icon="lock" onClick={onConsent}>{copyDictionary.ceedb104981a0ffb9}</PrimaryButton><PrimaryButton variant="ghost" onClick={onSkip}>{copyDictionary.c5933b79d59e1515a}</PrimaryButton></div></section>;
 }
 interface HomeProps {
+    changeShortcuts?: (pin:string,hidden:string[])=>void;
     resumeTrip?: import('react').ReactNode;
     directory?: boolean;
     onReservation: () => void;
@@ -65,7 +66,7 @@ interface HomeProps {
     onAbout: () => void;
     onTool: (id: SupportToolId) => void;
 }
-export function Home({ resumeTrip, directory, onReservation, onMore, visualEdition = 'native', onToggleEdition, onMechLaunch, onAgentStudio, modules, settings, encouragement, telemetry, onSeatWidthChange, onHelp, onNeeds, onFitting, onProduct, onTravel, onAssistant, onProfile, onDevices, onOffline, onChoose, onAbout, onTool }: HomeProps) {
+export function Home({ changeShortcuts, resumeTrip, directory, onReservation, onMore, visualEdition = 'native', onToggleEdition, onMechLaunch, onAgentStudio, modules, settings, encouragement, telemetry, onSeatWidthChange, onHelp, onNeeds, onFitting, onProduct, onTravel, onAssistant, onProfile, onDevices, onOffline, onChoose, onAbout, onTool }: HomeProps) {
     const dispatchTarget = (target: WorkbenchTarget) => {
         switch (target) {
             case 'fitting':
@@ -123,6 +124,13 @@ export function Home({ resumeTrip, directory, onReservation, onMore, visualEditi
         { label: copyDictionary.verdictHomeHelp, open: onHelp, icon: 'heart' },
         { label: copyDictionary.verdictHomeDisplay, open: onNeeds, icon: 'volume' },
     ] as const;
+    const d = copyDictionary.decision;
+    const pin = settings.shortcuts?.pin ?? '';
+    const names = entries.map(item=>item.icon);
+    const hidden = names.filter(id=>Array.isArray(settings.shortcuts?.hidden)&&settings.shortcuts.hidden.includes(id));
+    if(hidden.length===names.length) hidden.length=0;
+    const visible = entries.filter(item=>!hidden.includes(item.icon));
+    const ordered = visible.slice().sort((a,b)=>Number(b.icon===pin)-Number(a.icon===pin));
     return <section className="screen workbench-screen">
         <header className="nm-top-bar">
             <div className="workbench-brand"><AppMark/><strong className="nm-brand-title">{copyDictionary.c4ec7c5b9618b5554}</strong></div>
@@ -134,10 +142,23 @@ export function Home({ resumeTrip, directory, onReservation, onMore, visualEditi
         </div>
         {resumeTrip}
         <ul className="nm-list-card" aria-label={copyDictionary.verdictHomeQuick}>
-            {entries.map(({ label, open, icon }) => <li key={label}><button className="nm-list-row" type="button" onClick={open}>
+            {ordered.map(({ label, open, icon }) => <li key={label}><button className="nm-list-row" type="button" onClick={open}>
                 <span className="nm-row-icon" aria-hidden="true"><Icon name={icon} size={20}/></span><span className="nm-row-copy"><strong>{label}</strong></span>
             </button></li>)}
         </ul>
+        {changeShortcuts && <details className="task-panel decision">
+          <summary>{d.custom}</summary>
+          <label>{d.pin}<select value={pin} onChange={e=>changeShortcuts(e.target.value,hidden)}>
+            <option value="">{d.none}</option>
+            {visible.map(item=><option key={item.icon} value={item.icon}>{item.label}</option>)}
+          </select></label>
+          <p>{d.visible}</p>
+          {entries.map(({icon,label})=><label className="switch-line" key={icon}>
+            <input type="checkbox" checked={!hidden.includes(icon)} disabled={visible.length===1&&!hidden.includes(icon)}
+              onChange={e=>changeShortcuts(pin===icon?'':pin,e.target.checked?hidden.filter(id=>id!==icon):[...hidden,icon])}/>{label}
+          </label>)}
+          <button onClick={()=>changeShortcuts('',[])}>{d.restore}</button>
+        </details>}
         {!telemetry?.devicesCount && <p>{copyDictionary.verdictHomeNoDevice} <button className="text-action" onClick={onDevices}>{copyDictionary.verdictHomeAddDevice}</button></p>}
         {encouragement && <div className="workbench-encouragement">{encouragement}</div>}
     </section>;
