@@ -209,19 +209,21 @@ export function poseRealisticHuman(asset: {
             const bend = (degrees: number) => direction.clone().multiplyScalar(Math.cos(THREE.MathUtils.degToRad(degrees)))
                 .addScaledVector(palmDirection, Math.sin(THREE.MathUtils.degToRad(degrees)));
             const stagger = index * 4;
-            const firstBend = grip?.aid === 'joystick' ? 20 : grip ? 36 : 7;
-            const secondBend = grip?.aid === 'joystick' ? 55 : grip ? 105 : 17;
+            // Larger handles require a more open grasp. Keep the joystick thumb free.
+            const opening = grip ? THREE.MathUtils.clamp((grip.radius - .015) * 1600, 0, 8) : 0;
+            const firstBend = grip?.aid === 'joystick' ? 20 : grip ? 36 - opening : 7;
+            const secondBend = grip?.aid === 'joystick' ? 55 : grip ? 105 - opening * 1.5 : 17;
             aim(first, second, pointAlong(first, bend(firstBend + stagger)));
             aim(second, third, pointAlong(second, bend(secondBend + stagger)));
             const terminal = bone(third)!;
             terminal.quaternion.copy(binding.get(third)!.rotation);
-            const distalCurl = new THREE.Quaternion().setFromAxisAngle(hinge, THREE.MathUtils.degToRad(grip ? 34 : 7));
+            const distalCurl = new THREE.Quaternion().setFromAxisAngle(hinge, THREE.MathUtils.degToRad(grip ? 34 - opening : 7));
             setWorldRotation(terminal, distalCurl.multiply(terminal.getWorldQuaternion(new THREE.Quaternion())));
             rig.updateMatrixWorld(true);
         }
         if (grip) {
             const first = 'thumb_01_' + side, second = 'thumb_02_' + side, third = 'thumb_03_' + side;
-            const contact = new THREE.Vector3(...grip.center).addScaledVector(palmDirection, -.007).addScaledVector(thumbward, .019);
+            const contact = new THREE.Vector3(...grip.center).addScaledVector(palmDirection, .008 - grip.radius).addScaledVector(thumbward, .019);
             aim(first, second, contact.toArray());
             aim(second, third, contact.addScaledVector(thumbward, -.018).addScaledVector(direction, .013).toArray());
         }

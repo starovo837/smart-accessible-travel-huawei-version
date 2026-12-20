@@ -1,7 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {doorSlice,rank,confirmedValue,claims,project,measure} from '../src/app/decision.ts'
+import {swept,foldConflict,doorSlice,rank,confirmedValue,claims,project,measure} from '../src/app/decision.ts'
 
+test('rotation detects a peak between two allowed endpoints, including wraparound',()=>{
+ const peak=swept(70,112,45,60)
+ assert.ok(peak.width>Math.max(project(70,112,45).width,project(70,112,60).width))
+ assert.equal(peak.width,Math.hypot(70,112))
+ assert.deepEqual(swept(70,112,345,360),swept(70,112,0,-15))
+})
+test('retain conflicting folding clauses and remove duplicate sentences',()=>{
+ const evidence=claims('支持单手折叠。折叠前需拆卸电池。需要双手操作。需要双手操作。')
+ assert.equal(evidence.length,3)
+ assert.ok(foldConflict(evidence.map(x=>x.quote)))
+ assert.equal(foldConflict(['不支持单手折叠']),false)
+})
+test('risk takes precedence over price and does not mutate the candidates',()=>{
+ assert.deepEqual(rank([{risk:1,price:1},{risk:0,price:20},{risk:2,price:2}],'price').map(x=>x.price),[20,1,2])
+})
 test('confirmed dimensions only, never samples',()=>{
 assert.strictEqual(confirmedValue({ sample: false, evidence: { widthCm: { confirmed: true } }, values: { widthCm: "70.5" } }, "widthCm"), 70.5);
 assert.strictEqual(confirmedValue({ sample: true, evidence: { widthCm: { confirmed: true } }, values: { widthCm: "70.5" } }, "widthCm"), undefined);

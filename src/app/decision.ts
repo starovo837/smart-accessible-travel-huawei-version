@@ -14,8 +14,8 @@ export function claims(text:string){
   const out:{topic:string;quote:string;ask:string}[]=[]
   for(const quote of text.split(/[。！？；\r\n]+/).map(s=>s.trim()).sort((a,b)=>priority(b)-priority(a))){
     for(const [topic,words,ask] of copyDictionary.decision.rules){
-      if(!topics.has(topic)&&words.some(word=>quote.includes(word))){
-        topics.add(topic)
+      if(!topics.has(topic+quote)&&words.some(word=>quote.includes(word))){
+        topics.add(topic+quote)
         out.push({topic,quote,ask})
       }
     }
@@ -48,10 +48,26 @@ export function doorSlice(w:number,l:number,a:number,x:number,y:number){
   })
   return xs.length?{min:+Math.min(...xs).toFixed(8),max:+Math.max(...xs).toFixed(8)}:null
 }
-export type Row={id:string;name:string;width?:number;weight?:number;price?:number}
+// Extrema of w|cos|+l|sin| over a continuous angular interval.
+export function swept(w:number,l:number,start:number,end:number){
+ const peak=(u:number,v:number)=>{
+  const lo=Math.min(start,end),hi=Math.max(start,end)
+  const angle=Math.atan2(v,u)*180/Math.PI
+  for(const t of [angle,-angle]){
+   if(t+180*Math.ceil((lo-t)/180)<=hi)return Math.hypot(u,v)
+  }
+  return Math.max(project(u,v,start)!.width,project(u,v,end)!.width)
+ }
+ return {width:peak(w,l),depth:peak(l,w)}
+}
+export function foldConflict(quotes:string[]){
+ return quotes.some(s=>/(?:可|支持|能|宣传：|^)单手(?:快速|轻松|即可)?折叠/.test(s)&&!/(不能|不支持|不可)单手/.test(s)) &&
+ quotes.some(s=>/需要?双手|需要?两人|不能单手|不支持单手|不可单手|必须双手/.test(s))
+}
+export type Row={id:string;name:string;risk?:number;width?:number;weight?:number;price?:number}
 export type Key='width'|'weight'|'price'
 export function rank(rows:Row[],key:Key,door?:number){
-  const group=(r:Row)=>door!=null&&r.width!=null&&r.width>door?2:
+  const group=(r:Row)=>r.risk!==undefined?Math.max(r.risk,Number.isFinite(r[key])?0:1):door!=null&&r.width!=null&&r.width>door?2:
     !Number.isFinite(r[key])||door!=null&&(r.width==null||r.width===door)?1:0
   return [...rows].sort((a,b)=>group(a)-group(b)||(a[key]??Infinity)-(b[key]??Infinity)||0)
 }
