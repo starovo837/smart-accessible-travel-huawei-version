@@ -12,11 +12,13 @@ import { isPages, isStudio } from './app/deployment';
 import { Welcome, SelectSituation, Consent, Home } from './features/Basics';
 import { TravelQuery, travelOptions } from './features/TravelQuery';
 import { TravelTaskResult } from './features/travel/TravelTaskResult';
+import { ResumeTrip, TravelCompanion } from './features/travel/TravelCompanion';
+import { canResumeTrip, companionProgress, type CompanionStage } from './app/travelCompanion';
 import type { TravelGapPatch } from './features/travel/TravelGapEditor';
 import { buildTravelTaskPlan } from './app/travelPlan';
 import { readTravelTask, writeTravelTask, clearTravelTask, clearTravelProfileStorage, scopeTravelProfile, storedDeviceSpecs, travelActionSignature, exportTravelTask, type TravelTaskSnapshot } from './app/travelTaskStorage';
 import { canonicalTripKey } from './app/travelTripIdentity';
-import { allTravelActions, type TravelTaskPlan } from './app/travelTaskTypes';
+import { allTravelActions, type TravelPlanAction, type TravelTaskPlan } from './app/travelTaskTypes';
 import { diffTravelPlans, noTravelChanges } from './app/travelPlanDiff';
 import { AssistantPage } from './features/Assistant';
 import { AgentOrchestraStudio } from './features/AgentOrchestraStudio';
@@ -143,6 +145,18 @@ export default function App() {
     }, [travelInputKey, ruleDocuments, travelSaved, chosenTravelDevices, disabilityProfile]);
     const previousTaskPlan = useRef<TravelTaskPlan | null>(travelSaved?.lastViewedPlan ?? null);
     const [lastViewedPlan, setLastViewedPlan] = useState<TravelTaskPlan | null>(travelSaved?.lastViewedPlan ?? null);
+    const [companionOpen, setCompanionOpen] = useState(false);
+    const [stageChoice, setStageChoice] = useState(() => ({
+        trip: travelSaved?.plan.id, stage: travelSaved?.companionStage,
+    }));
+    const resumeAvailable = canResumeTrip(taskPlan, lastViewedPlan);
+    const progress = useMemo(() => companionProgress(taskPlan, travelChecked,
+        stageChoice.trip === taskPlan.id ? stageChoice.stage : undefined), [taskPlan, travelChecked, stageChoice]);
+    useEffect(() => setCompanionOpen(false), [screen, taskPlan.id]);
+    const toggleTravelAction = (action: TravelPlanAction) => {
+        const signature = travelActionSignature(action, taskPlan);
+        setTravelChecked(current => ({ ...current, [action.id]: current[action.id] === signature ? '' : signature }));
+    };
     const [travelChanges, setTravelChanges] = useState(noTravelChanges), [travelHasBaseline, setTravelHasBaseline] = useState(false), [travelCompletionUpdate, setTravelCompletionUpdate] = useState(false);
     useEffect(() => {
         if (screen !== 'travel-result')
@@ -168,9 +182,9 @@ export default function App() {
         if (patch.mode)
             setTravelMode(patch.mode);
     };
-    const travelSnapshot: TravelTaskSnapshot = { version: 1, mode: travelMode, selected, specs, context, devices: chosenTravelDevices.map(device => ({ id:device.id,name:device.name,type:device.type,battery:device.battery,dimensions:device.dimensions,weight:device.weight,source:device.source,sample:sampleDeviceField(device) })), customModes, customDevices, plan: taskPlan, checked: travelChecked, savedAt: taskPlan.generatedAt, inputKey: travelInputKey, onlyNext: settings.travelSingleStep === true, displayVersion: 2, lastViewedPlan: lastViewedPlan ?? undefined };
+    const travelSnapshot: TravelTaskSnapshot = { version: 1, companionStage: progress.selected, mode: travelMode, selected, specs, context, devices: chosenTravelDevices.map(device => ({ id:device.id,name:device.name,type:device.type,battery:device.battery,dimensions:device.dimensions,weight:device.weight,source:device.source,sample:sampleDeviceField(device) })), customModes, customDevices, plan: taskPlan, checked: travelChecked, savedAt: taskPlan.generatedAt, inputKey: travelInputKey, onlyNext: settings.travelSingleStep === true, displayVersion: 2, lastViewedPlan: lastViewedPlan ?? undefined };
     useEffect(() => {
-        if (!travelPersistence || (!['travel-input', 'travel-result'].includes(screen) && !travelSaved))
+        if (!travelPersistence || (!['travel-input', 'travel-result'].includes(screen) && !travelSaved && !(screen === 'home' && resumeAvailable)))
             return;
         try {
             writeTravelTask(travelSnapshot,{profileAllowed});
@@ -179,9 +193,10 @@ export default function App() {
         catch {
             setTravelSaveMessage(copyDictionary.ca70f56ef9cf83fe3);
         }
-    }, [screen, taskPlan, specs, travelChecked, travelPersistence, customModes, customDevices, settings.travelSingleStep, lastViewedPlan, profileAllowed]);
+    }, [screen, taskPlan, specs, travelChecked, travelPersistence, customModes, customDevices, settings.travelSingleStep, lastViewedPlan, profileAllowed, resumeAvailable, progress.selected]);
     const clearTravel = () => { try {
         clearTravelTask();
+        setStageChoice({ trip: undefined, stage: undefined });
         previousTaskPlan.current = null;
         setLastViewedPlan(null);
         setTravelHasBaseline(false);
@@ -301,6 +316,7 @@ export default function App() {
         if (scope === 'profile' || scope === 'all')eraseProfileData(scope==='all');
         if (scope === 'devices' || scope === 'life' || scope === 'all') {
             clearTravelTask();
+            setStageChoice({ trip: undefined, stage: undefined });
             previousTaskPlan.current = null;
             setLastViewedPlan(null);
             setTravelHasBaseline(false);
@@ -519,7 +535,8 @@ export default function App() {
         portalTimers.current = [t1, t2];
     };
     const allowPageMotion = !systemMotionBlocked && !settings.reducedMotion && !settings.elderMode;
-    const homeWorkbench = <Home directory={screen === 'more'} onMore={() => openPage('more')} onReservation={() => setReservation(true)} visualEdition={visualEdition} onToggleEdition={toggleVisualEdition} onMechLaunch={runWithMechPortal} onAgentStudio={() => openPage('agent-studio')} modules={modules} settings={settings} encouragement={<Encouragement context='home' enabled={settings.encouragement !== false} onDismiss={() => setSettings(current => ({ ...current, encouragement: false }))}/>} telemetry={{ devicesCount: allDevices.length, comparisonsCount: journey.comparisons.length, travelMode, travelActionCount: allTravelActions(taskPlan).length, travelSelectedCount: chosenTravelDevices.length, travelLockedCount: taskPlan.completion.locked, seatWidth: fitting.draft.parameters.seatWidth, seatDepth: fitting.draft.parameters.seatDepth, seatHeight: fitting.draft.parameters.seatHeight, pose: fitting.draft.pose, homeDoorCm: journey.life.home.doorCm }} onSeatWidthChange={seatWidth => fitting.setDraft(current => ({ ...current, parameters: { ...current.parameters, seatWidth } }))} onHelp={() => setHelp(true)} onNeeds={() => setNeeds(true)} onFitting={() => openPage('fitting-workspace')} onProduct={() => openPage('product-input')} onTravel={() => openTravel()} onAssistant={() => openPage('assistant')} onProfile={() => openPage('profile')} onDevices={() => openPage('devices')} onOffline={() => openPage('offline-pack')} onChoose={() => openPage('profile')} onAbout={() => openPage('about')} onTool={openSupportTool}/>;
+    const resumeTrip = resumeAvailable && <ResumeTrip progress={progress} onOpen={() => setCompanionOpen(true)}/>;
+    const homeWorkbench = <Home resumeTrip={resumeTrip} directory={screen === 'more'} onMore={() => openPage('more')} onReservation={() => setReservation(true)} visualEdition={visualEdition} onToggleEdition={toggleVisualEdition} onMechLaunch={runWithMechPortal} onAgentStudio={() => openPage('agent-studio')} modules={modules} settings={settings} encouragement={<Encouragement context='home' enabled={settings.encouragement !== false} onDismiss={() => setSettings(current => ({ ...current, encouragement: false }))}/>} telemetry={{ devicesCount: allDevices.length, comparisonsCount: journey.comparisons.length, travelMode, travelActionCount: allTravelActions(taskPlan).length, travelSelectedCount: chosenTravelDevices.length, travelLockedCount: taskPlan.completion.locked, seatWidth: fitting.draft.parameters.seatWidth, seatDepth: fitting.draft.parameters.seatDepth, seatHeight: fitting.draft.parameters.seatHeight, pose: fitting.draft.pose, homeDoorCm: journey.life.home.doorCm }} onSeatWidthChange={seatWidth => fitting.setDraft(current => ({ ...current, parameters: { ...current.parameters, seatWidth } }))} onHelp={() => setHelp(true)} onNeeds={() => setNeeds(true)} onFitting={() => openPage('fitting-workspace')} onProduct={() => openPage('product-input')} onTravel={() => openTravel()} onAssistant={() => openPage('assistant')} onProfile={() => openPage('profile')} onDevices={() => openPage('devices')} onOffline={() => openPage('offline-pack')} onChoose={() => openPage('profile')} onAbout={() => openPage('about')} onTool={openSupportTool}/>;
     const reservationMarked = travelChecked['reservation-input'] === taskPlan.id;
     return <main data-page-motion={allowPageMotion ? '' : undefined} className={`app-shell ${settings.elderMode ? 'elder-mode' : ''} ${screen === 'fitting-workspace' ? 'fit-wide-shell' : ''}`}><SceneryBackdrop/><a className="skip-content" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>{copyDictionary.c006bef4da739a57b}</a><div className="app-frame" id="main-content" tabIndex={-1}>
     {['fitting-workspace', 'fit-shopping', 'product-input', 'product-result', 'travel-input', 'travel-result'].includes(screen) && <FeatureNav active={screen === 'home' ? 'home' : screen === 'fitting-workspace' ? 'fitting' : screen.startsWith('travel') ? 'travel' : 'shop'} onHome={() => openPage('home')} onFitting={() => openPage('fitting-workspace')} onShop={() => openPage('product-input')} onTravel={() => openTravel()}/>}
@@ -570,7 +587,7 @@ export default function App() {
     finally {
         setRuleLoading(false);
     } }}/>} mode={travelMode} setMode={setTravelMode} devices={travelDevices} customModes={customModes} setCustomModes={setCustomModes} customDevices={customDevices} setCustomDevices={setCustomDevices} selected={selected} setSelected={selectDevices} specs={specs} setSpecs={setSpecs} context={context} setContext={setContext} stepMode={settings.stepMode} loading={false} onRemember={(device, value) => saveCard(rememberTravelSpecs(journey.cards.find(card => card.id === device.id) ?? deviceCard(device), value))} onStart={runTravel} onBack={back}/>}
-    {screen === 'travel-result' && <TravelTaskResult onReservation={() => setReservation(true)} ruleDocuments={ruleDocuments} legacySpecs={travelSaved?.needsSpecReview} coverage={<TravelCoverage mode={travelMode} context={context} documents={ruleDocuments} loading={ruleLoading} message={ruleMessage} onRefresh={refreshRuleRecords}/>} plan={taskPlan} checked={travelChecked} onToggle={action => setTravelChecked(current => ({ ...current, [action.id]: current[action.id] === travelActionSignature(action, taskPlan) ? '' : travelActionSignature(action, taskPlan) }))} devices={chosenTravelDevices} specs={specs} onSpecChange={(id, field, value) => { setTravelCompletionUpdate(true); setTravelPersistence(true); setSpecs(current => ({ ...current, [id]: updateTravelSpec(current[id],field,value) })); }} storageMessage={travelSaveMessage} online={travelOnline} onBack={back} onEdit={() => openTravel()} onChooseDevice={() => openTravel(2)} changes={travelChanges} hasBaseline={travelHasBaseline} completionUpdate={travelCompletionUpdate} availableDevices={travelOptions(travelDevices, customDevices)} context={context} onCompleteGaps={completeTravelGaps} onlyNext={settings.travelSingleStep === true} onOnlyNextChange={value => setSettings(current => ({ ...current, travelSingleStep: value, travelDisplayVersion: 2 }))} onExport={() => downloadText(JSON.stringify(exportTravelTask(travelSnapshot), null, 2), copyDictionary.c04cc49dca6e24d76, 'application/json')} onClear={clearTravel} onHelp={() => setHelp(true)} onReport={() => setReport(copyDictionary.cfd277b9fe1ae7043 + taskPlan.route.from + '→' + taskPlan.route.to)} onAssistant={() => { setResults(buildTravelResults(travelMode, chosenTravelDevices, specs, context, ruleDocuments).map(result => ({ ...result, summary: taskPlan.summary, nextSteps: allTravelActions(taskPlan).map(action => action.title + '：' + action.detail) }))); setAssistantContext('travel'); openPage('assistant'); }}/>}
+    {screen === 'travel-result' && <TravelTaskResult onCompanion={() => setCompanionOpen(true)} onReservation={() => setReservation(true)} ruleDocuments={ruleDocuments} legacySpecs={travelSaved?.needsSpecReview} coverage={<TravelCoverage mode={travelMode} context={context} documents={ruleDocuments} loading={ruleLoading} message={ruleMessage} onRefresh={refreshRuleRecords}/>} plan={taskPlan} checked={travelChecked} onToggle={toggleTravelAction} devices={chosenTravelDevices} specs={specs} onSpecChange={(id, field, value) => { setTravelCompletionUpdate(true); setTravelPersistence(true); setSpecs(current => ({ ...current, [id]: updateTravelSpec(current[id],field,value) })); }} storageMessage={travelSaveMessage} online={travelOnline} onBack={back} onEdit={() => openTravel()} onChooseDevice={() => openTravel(2)} changes={travelChanges} hasBaseline={travelHasBaseline} completionUpdate={travelCompletionUpdate} availableDevices={travelOptions(travelDevices, customDevices)} context={context} onCompleteGaps={completeTravelGaps} onlyNext={settings.travelSingleStep === true} onOnlyNextChange={value => setSettings(current => ({ ...current, travelSingleStep: value, travelDisplayVersion: 2 }))} onExport={() => downloadText(JSON.stringify(exportTravelTask(travelSnapshot), null, 2), copyDictionary.c04cc49dca6e24d76, 'application/json')} onClear={clearTravel} onHelp={() => setHelp(true)} onReport={() => setReport(copyDictionary.cfd277b9fe1ae7043 + taskPlan.route.from + '→' + taskPlan.route.to)} onAssistant={() => { setResults(buildTravelResults(travelMode, chosenTravelDevices, specs, context, ruleDocuments).map(result => ({ ...result, summary: taskPlan.summary, nextSteps: allTravelActions(taskPlan).map(action => action.title + '：' + action.detail) }))); setAssistantContext('travel'); openPage('assistant'); }}/>}
     {screen === 'assistant' && <AssistantPage onProduct={query => { setShoppingQuery(query); openPage('product-input'); }} readAloud={settings.readAloud} preferBrowser={product.insight?.engine === 'webllm'} evidence={evidencePack.items} contextKey={assistantKey} contextLabel={contextLabel} omitted={evidencePack.omitted} evidenceTotal={evidencePack.total} requiresNarrowing={evidencePack.requiresNarrowing} contextControls={<section className="task-panel"><label>{copyDictionary.cfd6fb66978a90c0e}<select value={assistantContext} onChange={e => { setAssistantContext(e.target.value as typeof assistantContext); setAssistantDevice('*'); }}><option value="none">{copyDictionary.c7e2b699176c3f30a}</option>{product.insight && <option value="product">{copyDictionary.cd76bd260f588f7be}{product.title}</option>}{results.length > 0 && <option value="travel">{copyDictionary.ce00dda94f63f0330}</option>}</select></label>{assistantContext === 'travel' && results.length > 1 && <label>{copyDictionary.c0ab94185e5877cbb}<select value={assistantDevice} onChange={e => setAssistantDevice(e.target.value)}><option value="*">{evidencePack.requiresNarrowing ? copyDictionary.c0e8a6e4a4fd1d650 : copyDictionary.assistantAllDevices}</option>{results.map(item => <option key={item.deviceId} value={item.deviceId}>{item.deviceName}</option>)}</select></label>}</section>} onBack={back} onTravel={slots => { if (slots.mode)
         setTravelMode(slots.mode); const option = travelOptions(allDevices, customDevices).find(item => slots.device && item.name.includes(slots.device)); selectDevices(option ? [option.id] : []); openTravel(); }}/>}
     {screen === 'profile' && <ProfilePage disabilityEditor={<DisabilitySelector value={disabilityProfile} onChange={changeDisabilityProfile} devices={allDevices}/>} onRemoveCorrection={removeCorrection} onImportManagement={(cases, shares) => { setFeedback(current => [...current, ...cases.filter(item => !current.some(row => row.serverId === item.serverId))]); setJourney(current => ({ ...current, shares: [...current.shares, ...shares.filter(item => !current.shares.some(row => row.serverId === item.serverId))] })); }} modules={modules} devices={allDevices} journey={journey} consent={consent} privacy={privacy} settings={settings} feedback={feedback} storageError={visibleStorageError} savedAt={savedAt} onBack={back} onModules={() => openPage('switch-modules')} onDevices={() => openPage('device-cards')} onCards={() => openPage('device-cards')} onLife={() => open(lifeMenu)} onOffline={() => openPage('offline-pack')} onNeeds={() => setNeeds(true)} onAbout={() => openPage('about')} onPrivacy={async value=>{await changePrivacy(value);}} onDelete={deleteScope}/>}
@@ -584,6 +601,12 @@ export default function App() {
     {visibleStorageError && screen !== 'profile' && <p className="storage-error" role="alert">{visibleStorageError}</p>}
   </div>
     {help && <HelpCard life={journey.life} setLife={updateLife} devices={allDevices} onClose={() => setHelp(false)}/>}
+    {companionOpen && <TravelCompanion key={taskPlan.id} plan={taskPlan} progress={progress} online={travelOnline}
+        onlyNext={settings.travelSingleStep === true}
+        onStage={(stage: CompanionStage) => setStageChoice({ trip: taskPlan.id, stage })}
+        onToggle={toggleTravelAction} onClose={() => setCompanionOpen(false)}
+        saveFailed={travelSaveMessage === copyDictionary.ca70f56ef9cf83fe3}
+        onOverview={() => { setCompanionOpen(false); if (screen === 'home') runTravel(); }}/>}
     {reservation && <ReservationCard plan={taskPlan} marked={reservationMarked} onClose={() => setReservation(false)} onEdit={() => { setReservation(false); openTravel(); }} onMark={() => {
         const checked = { ...travelChecked };
         if (reservationMarked) delete checked['reservation-input'];

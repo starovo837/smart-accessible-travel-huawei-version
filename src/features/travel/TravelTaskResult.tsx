@@ -57,6 +57,7 @@ function ActionRow({ action, plan, done, onToggle, general, change }: {
   </article>;
 }
 interface Props {
+    onCompanion: () => void;
     onReservation: () => void;
     ruleDocuments: RuleDocument[];
     legacySpecs?: boolean;
@@ -131,7 +132,10 @@ export function TravelTaskResult(props: Props) {
     const cancelEditor = () => { const gap = editor?.gap; setEditor(null); requestAnimationFrame(() => { Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[data-gap-id]') ?? []).find(button => button.dataset.gapId === gap)?.focus(); }); };
     return <section ref={root} className="screen travel-task-result">
     <PageHeader title={plan.readiness === 'preparation' ? copyDictionary.c604dad45b34f0c19 : copyDictionary.c29019cc705a783b0} subtitle={getTravelMeta(plan.mode).label + copyDictionary.c589b9619949d5699} onBack={props.onBack}/>
-    <PrimaryButton variant="ghost" onClick={props.onReservation}>{copyDictionary.reservationTitle}</PrimaryButton>
+    <div className="trip-launch">
+      <PrimaryButton icon="steps" onClick={props.onCompanion}>{copyDictionary.companion.open}</PrimaryButton>
+      <PrimaryButton variant="ghost" onClick={props.onReservation}>{copyDictionary.reservationTitle}</PrimaryButton>
+    </div>
     <TravelVerdicts results={buildTravelResults(plan.mode, props.devices, props.specs, props.context, props.ruleDocuments)} devices={props.devices} specs={props.specs} context={props.context} contacts={plan.contacts}/>
     {props.coverage}
     <section className="travel-task-overview" aria-label={copyDictionary.cbace92d4e9764628}>

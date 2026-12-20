@@ -2,6 +2,7 @@ import type { Device, TravelContext, TravelDeviceSpecs, TravelMode } from './typ
 import type { RuleDocument } from './ruleCatalog'
 
 export type TravelStageId = 'before' | 'station' | 'onboard' | 'arrival' | 'fallback'
+export type CompanionStage = TravelStageId | 'general' | 'all'
 export interface TravelActionEvidence {
   level: 'official-rule' | 'official-excerpt' | 'user' | 'inference'
   updatedAt: string

@@ -19,6 +19,7 @@ export interface MechLaunchOrigin {
 }
 
 interface MechWorkbenchProps {
+    resumeTrip?: ReactNode;
     onAction: (target: WorkbenchTarget, launch?: MechLaunchOrigin) => void;
     modules: ModuleId[];
     settings: AppSettings;
@@ -125,6 +126,7 @@ function shortestAngle(current: number, target: number) {
 }
 
 export function MechWorkbench({
+    resumeTrip,
     onAction,
     modules,
     settings,
@@ -320,6 +322,7 @@ export function MechWorkbench({
             </header>
 
             {/* ================= 唯一主体：全景黑金 3D 机械星盘大仪表 ================= */}
+            {resumeTrip}
             <div className="mech-hero-stage">
                 {/* 仪表顶部状态指示（总控态显示星区名，星座态提供一键收拢返回总盘） */}
                 <div className="mech-stage-caption">

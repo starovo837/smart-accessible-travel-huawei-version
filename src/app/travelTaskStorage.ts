@@ -6,10 +6,11 @@ import { buildTravelTaskPlan } from './travelPlan.ts'
 import {forbiddenInterfaceCopy} from './copyPolicy.ts'
 import { allTravelActions } from './travelTaskTypes.ts'
 import type { CustomTravelDevice, CustomTravelMode, Device, TravelContext, TravelDeviceSpecs } from './types'
-import type { TravelTaskPlan, TravelPlanAction } from './travelTaskTypes'
+import type { TravelTaskPlan, TravelPlanAction, CompanionStage } from './travelTaskTypes'
 
 export const TRAVEL_TASK_KEY = 'smart-accessible-travel-task-v1'
 export interface TravelTaskSnapshot {
+  companionStage?: CompanionStage
   profileScrubbed?:boolean;
   specEvidenceVersion?:1; needsSpecReview?:boolean;
   version: 1; mode: string; selected: string[]; specs: Record<string, TravelDeviceSpecs>
@@ -27,6 +28,7 @@ export function parseTravelTask(raw: string | null,options:{profileAllowed?:bool
   try {
     const value = JSON.parse(raw) as TravelTaskSnapshot
     if (value.version !== 1 || typeof value.mode !== 'string' || !Array.isArray(value.selected) || !Array.isArray(value.devices) || value.devices.length > 50 || !value.context || !value.specs || !value.checked || !value.plan || value.plan.version !== 1 || !Array.isArray(value.plan.stages) || value.plan.stages.length !== 5 || typeof value.inputKey !== 'string') return null
+    if (typeof value.companionStage !== 'string' || !Object.hasOwn(c.companion.phases, value.companionStage)) delete value.companionStage
     if (value.plan.stages.map(stage=>stage.id).join(',') !== 'before,station,onboard,arrival,fallback' || !value.plan.route || !Array.isArray(value.plan.devices) || !Number.isFinite(Date.parse(value.plan.generatedAt))) return null
     if (typeof value.specs !== 'object' || Array.isArray(value.specs) || !Object.values(value.specs).every(row=>row && typeof row === 'object' && !Array.isArray(row))) return null
     if (!value.plan.stages.every(stage => Array.isArray(stage.actions) && stage.actions.length <= 60 && stage.actions.every(action => typeof action.title === 'string' && typeof action.detail === 'string' && safeUrl(action.evidence?.officialUrl)))) return null
