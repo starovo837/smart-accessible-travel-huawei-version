@@ -211,13 +211,13 @@ export function poseRealisticHuman(asset: {
             const stagger = index * 4;
             // Larger handles require a more open grasp. Keep the joystick thumb free.
             const opening = grip ? THREE.MathUtils.clamp((grip.radius - .015) * 1600, 0, 8) : 0;
-            const firstBend = grip?.aid === 'joystick' ? 20 : grip ? 36 - opening : 7;
-            const secondBend = grip?.aid === 'joystick' ? 55 : grip ? 105 - opening * 1.5 : 17;
+            const firstBend = grip?.aid === 'joystick' ? 20 : grip ? 36 - opening : seated ? 16 : 10;
+            const secondBend = grip?.aid === 'joystick' ? 55 : grip ? 105 - opening * 1.5 : seated ? 32 : 25;
             aim(first, second, pointAlong(first, bend(firstBend + stagger)));
             aim(second, third, pointAlong(second, bend(secondBend + stagger)));
             const terminal = bone(third)!;
             terminal.quaternion.copy(binding.get(third)!.rotation);
-            const distalCurl = new THREE.Quaternion().setFromAxisAngle(hinge, THREE.MathUtils.degToRad(grip ? 34 - opening : 7));
+            const distalCurl = new THREE.Quaternion().setFromAxisAngle(hinge, THREE.MathUtils.degToRad(grip ? 34 - opening : 12));
             setWorldRotation(terminal, distalCurl.multiply(terminal.getWorldQuaternion(new THREE.Quaternion())));
             rig.updateMatrixWorld(true);
         }

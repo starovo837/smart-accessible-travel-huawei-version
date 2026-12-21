@@ -302,6 +302,7 @@ export const copyDictionary = {
   workbenchFittingVersionChange: '首页露出更多入口。三维试配默认站姿，站立与轮椅坐姿的鞋底都放平。',
   workbenchFittingVersionReason: '封面挤占了入口，站姿腿脚看起来弯曲',
   fittingWheelchairPose: '坐姿（轮椅）',
+  fitDetail: { hand:'手部近景', feet:'脚部近景', full:'全身视角' },
   fittingSwitchToStanding: '切到站姿',
   fittingSwitchToWheelchair: '切到轮椅坐姿',
   fittingPowerChair: '电动轮椅',

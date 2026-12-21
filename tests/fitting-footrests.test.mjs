@@ -237,3 +237,31 @@ test('stored fittings drop retired options and preserve new choices and fold sta
   assert.equal(restored.foldedTransportChair, true)
   assert.equal(aidOptions.length, 7)
 })
+
+test('chair casters have hubs, manual rear axles connect and relaxed wrists sit above the pads',()=>{
+  for(const aid of ['wheelchair','power-chair','transport-chair']){
+    const draft={...initialFitting(),aids:[aid],pose:'seated'}
+    const {root,anchors}=createFittingModel(draft)
+    const parts=name=>root.children.filter(o=>o.userData.part===name)
+    assert.equal(parts('caster-hub').length,2)
+    if(aid==='wheelchair')assert.equal(parts('rear-axle').length,2)
+    anchors.wrists.forEach(([x,y],i)=>{
+      if(anchors.grips[i])return
+      assert.ok(Math.abs(Math.abs(x)-draft.parameters.seatWidth/200-.07)<1e-6)
+      assert.ok(Math.abs(y-draft.parameters.seatHeight/100-.2525-.034)<1e-6)
+    })
+    const bounds=new THREE.Box3().setFromObject(root)
+    assert.ok(Math.abs(bounds.min.y)<.001)
+    disposeModel(root)
+  }
+})
+
+test('both cane sides have one wrist loop and a grounded tip',()=>{
+  for(const side of ['left','right']){
+    const {root}=createFittingModel({...initialFitting(),aids:['cane'],side,pose:'standing'})
+    assert.equal(root.children.filter(o=>o.userData.part==='cane-loop').length,1)
+    const tip=root.children.find(o=>o.isMesh&&o.geometry.type==='SphereGeometry'&&o.position.z>.7)
+    assert.ok(Math.abs(new THREE.Box3().setFromObject(tip).min.y)<.001)
+    disposeModel(root)
+  }
+})

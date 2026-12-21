@@ -350,3 +350,19 @@
 @media (prefers-reduced-motion: reduce) {
   .fitting-workspace * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.fit-detail-tools { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.fit-detail-tools button { flex:1 1 5.2rem; min-height:48px; color:var(--brand-deep); border:1px solid var(--line-soft); border-radius:10px; background:var(--surface,white); font-weight:600; }
+/* Keep pose and loading status outside the orbit area, including at large text sizes. */
+.fit-scene-panel .fit-stage-label, .fit-scene-panel .fit-stage-footnote {
+  position: static;
+  display: flex;
+  max-width: 100%;
+  flex-flow: row wrap;
+  justify-content: space-between;
+  gap: .25rem .6rem;
+  padding: .45rem .55rem;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.large-text .fit-scene-panel .fit-stage-label span { display: inline; }

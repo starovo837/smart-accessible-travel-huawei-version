@@ -1,5 +1,6 @@
 import { copyDictionary } from "../../app/copyDictionary.ts";
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fittingAidState, sceneBody, type FittingDraft } from '../../app/fitting.ts';
 import type { HandGrip } from './realisticHuman.ts';
 type Point = [
@@ -26,6 +27,8 @@ export function createFittingModel(draft: FittingDraft) {
     const ball = (point: Point, r: number, material = skin, name = copyDictionary.c630e5531ed0ec1db) => mesh(new THREE.SphereGeometry(r, 20, 16), material, point, name);
     const ellipsoid = (point: Point, size: Point, material = skin, name = copyDictionary.c797b694189cd0502) => { const object = ball(point, 1, material, name); object.scale.set(...size); return object; };
     const box = (point: Point, size: Point, material: THREE.Material, name: string) => mesh(new THREE.BoxGeometry(...size), material, point, name);
+    const padded = (point: Point, size: Point, material: THREE.Material, name: string) =>
+        mesh(new RoundedBoxGeometry(...size, 2, Math.min(.024, Math.min(...size) * .44)), material, point, name);
     const rod = (from: Point, to: Point, r: number, material = blue, name = copyDictionary.c303615b5ec2b22c5) => { const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), object = mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 12), material, [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], name); object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()); return object; };
     const limb = (a: Point, b: Point, r: number, name: string) => { rod(a, b, r, skin, name); ball(a, r * .96, joint); ball(b, r * .9, joint); };
     const ring = (point: Point, r: number, tube: number, material: THREE.Material, name: string) => mesh(new THREE.TorusGeometry(r, tube, 10, 48), material, point, name);
@@ -60,7 +63,7 @@ export function createFittingModel(draft: FittingDraft) {
     const walkerWidth = Math.max(.52, shoulder + .14);
     const caneSide = draft.side === 'left' ? 1 : -1;
     const selectedSides = draft.side === 'both' ? [-1, 1] : [caneSide];
-    const caneTip: Point = [caneSide * (shoulder * .50 + .33), .022, bodyZ + .76];
+    const caneTip: Point = [caneSide * (shoulder * .50 + .33), .018, bodyZ + .76];
     for (const side of [-1, 1]) {
         const x = side * hip * .29, hipPoint: Point = [x, pelvisY - .035, bodyZ];
         const kneeDrop = Math.min(.025, thigh * Math.tan(THREE.MathUtils.degToRad(4)));
@@ -81,8 +84,16 @@ export function createFittingModel(draft: FittingDraft) {
             footSupports.push({ center: [x, soleY - .0125, ankle[2] + .075], size: [Math.max(.14, body.footLengthCm / 100 * .48), .025, Math.max(.30, body.footLengthCm / 100 + .03)] });
         const armStart: Point = [side * shoulder * .47, shoulderY - .05, bodyZ];
         const forearm = body.forearmLengthCm / 100;
-        let wrist: Point = seated ? [side * (hip / 2 + .068), seatY + .235, bodyZ + .26] : [side * (shoulder / 2 + .025), pelvisY + .02, bodyZ + .08];
-        let elbow: Point = seated ? [wrist[0], wrist[1] + .025, wrist[2] - forearm] : [side * (shoulder / 2 + .038), wrist[1] + forearm, bodyZ + .035];
+        let wrist: Point = seated ? [side * (hip / 2 + .068), seatY + .235, bodyZ + .26] : [side * Math.max(shoulder / 2 + .067,hip*.52+.075), pelvisY + .01, bodyZ + .058];
+        let elbow: Point = seated ? [wrist[0], wrist[1] + .025, wrist[2] - forearm] : [side * (shoulder / 2 + .042), wrist[1] + Math.sqrt(Math.max(.0025,forearm ** 2 - .048 ** 2 - (Math.abs(wrist[0])-shoulder/2-.042)**2)), bodyZ + .010];
+        // Match the load-bearing top of the arm pad, keeping the forearm length.
+        if (seated && chair) {
+            const padX = side * (chairWidth / 2 + .07);
+            const padTop = seatY + .235 + .035 / 2;
+            const wristZ = Math.min(chairDepth * .425, .22);
+            wrist = [padX, padTop + .034, wristZ];
+            elbow = [padX, padTop + .048, wristZ - Math.sqrt(forearm ** 2 - .014 ** 2)];
+        }
         const makeGrip = (aid: HandGrip['aid'], center: Point, axis: THREE.Vector3, radius: number) => {
             axis.normalize();
             const forward = new THREE.Vector3(0, 0, 1).addScaledVector(axis, -axis.z).normalize();
@@ -150,11 +161,11 @@ export function createFittingModel(draft: FittingDraft) {
         const w = folded ? chairWidth * .38 : chairWidth, d = chairDepth, z = chairZ, y = seatY;
         const frame = powered ? new THREE.MeshStandardMaterial({ color: 0x206786, roughness: .42, metalness: .35 }) : blue;
         if (powered) {
-            const base = box([0, .18, z - .025], [w + .16, .21, d + .19], frame, copyDictionary.fittingPowerChair);
+            const base = padded([0, .18, z - .025], [w + .16, .21, d + .19], frame, copyDictionary.fittingPowerChair);
             base.userData.part = 'drive-base';
             box([0, .30, z], [.19, .26, .23], dark, copyDictionary.fittingPowerChair);
             const stem: Point = [joystick[0], joystick[1] - .043, joystick[2]];
-            box([joystick[0], joystick[1] - .055, joystick[2]], [.083, .037, .145], dark, copyDictionary.fittingJoystick);
+            padded([joystick[0], joystick[1] - .055, joystick[2]], [.083, .037, .145], dark, copyDictionary.fittingJoystick);
             rod(stem, joystick, .008, silver, copyDictionary.fittingJoystick);
             const knob = ball(joystick, .016, dark, copyDictionary.fittingJoystick);
             knob.userData.part = 'joystick';
@@ -165,13 +176,13 @@ export function createFittingModel(draft: FittingDraft) {
                 fabric.rotation.z = -side * .85;
             }
         }
-        else box([0, y, z], [w, .065, d], dark, copyDictionary.c0dc8f2c0efc46c0c);
-        const back = box([0, y + (folded ? .075 : p.backHeight / 200), z - d / 2], [w * .98, p.backHeight / 100, .055], dark, copyDictionary.cf9a2b5c9d0da733d);
+        else padded([0, y, z], [w, .065, d], dark, copyDictionary.c0dc8f2c0efc46c0c);
+        const back = padded([0, y + (folded ? .075 : p.backHeight / 200), z - d / 2], [w * .98, p.backHeight / 100, .055], dark, copyDictionary.cf9a2b5c9d0da733d);
         if (folded) back.rotation.x = Math.PI * .40;
         for (const side of [-1, 1]) {
             const x = side * (w / 2 + .07), wheelX = side * (w / 2 + .115);
             const radius = powered ? .16 : transport ? .13 : .29;
-            const axle = powered || transport ? radius + .018 : .305, rimRadius = powered || transport ? radius * .88 : .255;
+            const axle = powered || transport ? radius + .018 : .312, rimRadius = powered || transport ? radius * .88 : .255;
             const tire = ring([wheelX, axle, z - .135], radius, powered || transport ? .018 : .022, rubber, copyDictionary.c2e6a35fd50bf66ba);
             tire.rotation.y = Math.PI / 2;
             const rim = ring([wheelX, axle, z - .135], rimRadius, .009, silver, copyDictionary.cc87409e523ea1232);
@@ -185,6 +196,26 @@ export function createFittingModel(draft: FittingDraft) {
                 rod([wheelX, axle, z - .135], [wheelX, axle + Math.cos(angle) * rimRadius, z - .135 + Math.sin(angle) * rimRadius], .0025, silver, copyDictionary.c267f0e1a1105031f);
             }
             rod([wheelX - side * .025, axle, z - .135], [wheelX + side * .025, axle, z - .135], .025, blue, copyDictionary.c86c63d57af5f4227);
+            const hubName = copyDictionary.c86c63d57af5f4227;
+            const axleZ = z - .135;
+            // Connect the centre bearing to the side frame on manual chairs too.
+            if (!powered && !transport) {
+                rod([x, axle, axleZ], [wheelX, axle, axleZ], .015, silver, hubName).userData.part = 'rear-axle';
+                rod([x, axle, axleZ], [x, y - .035, axleZ], .016, frame, hubName);
+                for (let n = 0; n < 6; n++) {
+                    const theta = n * Math.PI / 3;
+                    const ry = axle + rimRadius * Math.cos(theta), rz = axleZ + rimRadius * Math.sin(theta);
+                    rod([wheelX, ry, rz], [wheelX + side * .035, ry, rz], .004, silver, hubName);
+                }
+            }
+            rod([wheelX+side*.022, axle, axleZ], [wheelX+side*.028, axle, axleZ], .016, silver, hubName);
+            const trim = ring([wheelX, axle, axleZ], radius - (powered || transport ? .018 : .022), .006, dark, hubName);
+            trim.rotation.y = Math.PI / 2;
+            // Upholstery brackets join the cushion and back pad to both rails.
+            if (!folded) {
+                rod([side*w*.44,y-.02,z],[x,y-.035,z],.015,frame,hubName);
+                rod([side*w*.44,y+p.backHeight/200,z-d/2],[x,y+p.backHeight/200,z-d/2],.013,frame,hubName);
+            }
             if (powered || transport) {
                 rod([x, y - .055, z - .135], [x, axle, z - .135], .021, frame, copyDictionary.c86c63d57af5f4227);
                 rod([x, axle, z - .135], [wheelX, axle, z - .135], .016, silver, copyDictionary.c86c63d57af5f4227);
@@ -196,9 +227,18 @@ export function createFittingModel(draft: FittingDraft) {
             rod([x, backTop, z - d / 2], [x, backTop, z - d / 2 - .11], .02, dark, copyDictionary.cc78ea73da5546d35);
             const armrestY = y + (folded ? .12 : .235);
             rod([x, y - .02, z + d / 2 - .04], [x, armrestY - .015, z + d / 2 - .04], .014, blue, copyDictionary.c9b5657a7cfd3ba9d);
-            box([x, armrestY, z + .025], [.065, .035, d * .85], dark, copyDictionary.c6f3e6b30bc72c2cc);
-            rod([x, y - .03, z + d / 2], [x, .11, z + d / 2 + .16], .015, blue, copyDictionary.c31ba3f59a23897e4);
-            const caster = ring([x, .075, z + d / 2 + .16], .06, .017, rubber, copyDictionary.c5ed4e30ea2304b3c);
+            padded([x, armrestY, z + .025], [.065, .035, d * .85], dark, copyDictionary.c6f3e6b30bc72c2cc);
+            rod([x, y - .03, z + d / 2], [x, .18, z + d / 2 + .13], .015, blue, copyDictionary.c31ba3f59a23897e4);
+            const cz = z + d / 2 + .16, cy = .077, forkName = copyDictionary.c5ed4e30ea2304b3c;
+            rod([x,.19,cz-.03],[x,.16,cz-.03],.021,silver,forkName);
+            rod([x-.031,cy,cz],[x+.031,cy,cz],.011,silver,hubName);
+            rod([x-.01,cy,cz],[x+.01,cy,cz],.048,frame,hubName).userData.part='caster-hub';
+            for (const sign of [-1,1]) {
+                const forkX=x+sign*.025;
+                rod([x,.17,cz-.03],[forkX,.158,cz-.03],.009,frame,forkName);
+                rod([forkX,.158,cz-.03],[forkX,cy,cz],.009,frame,forkName);
+            }
+            const caster = ring([x, cy, cz], .06, .017, rubber, copyDictionary.c5ed4e30ea2304b3c);
             caster.rotation.y = Math.PI / 2;
             if (folded) {
                 box([side * (w / 2 + .025), y - .14, z + d / 2 + .11], [.023, .145, .16], dark, copyDictionary.c23697d172a944fdc);
@@ -206,7 +246,12 @@ export function createFittingModel(draft: FittingDraft) {
             }
             const support = footSupports[side === -1 ? 0 : 1] ?? { center: [side * w * .27, .075, z + d / 2 + .32] as Point, size: [w * .43, .025, .16] as Point };
             rod([side * w * .30, y - .04, z + d / 2], [support.center[0], support.center[1] + .0125, support.center[2] - .055], .013, silver, copyDictionary.c38db674aee53bdd6);
-            box(support.center, support.size, dark, copyDictionary.c23697d172a944fdc);
+            padded(support.center, support.size, dark, copyDictionary.c23697d172a944fdc);
+            const [px,py,pz]=support.center;
+            for (let i=-2;i<=2;i++) {
+                const stripZ=pz+i*support.size[2]*.16;
+                box([px,py+support.size[1]/2-.001,stripZ],[support.size[0]*.76,.002,.007],rubber,copyDictionary.c38db674aee53bdd6);
+            }
         }
         rod([-w / 2 - .06, y - .08, z + .1], [w / 2 + .06, y - .08, z - .17], .013, silver, copyDictionary.cb62fc6503fde2d49);
         rod([w / 2 + .06, y - .08, z + .1], [-w / 2 - .06, y - .08, z - .17], .013, silver, copyDictionary.cb62fc6503fde2d49);
@@ -276,7 +321,17 @@ export function createFittingModel(draft: FittingDraft) {
         rod(from.toArray(), middle.toArray(), .009, white, copyDictionary.caa98a03186bc255b);
         rod(middle.toArray(), caneTip, .009, red, copyDictionary.c9d16856801b5cdaf);
         ball(caneTip, .018, white, copyDictionary.cb9cc4351e2d37d0e);
-        rod(from.toArray(), center.addScaledVector(axis, .064).toArray(), cane.radius, dark, copyDictionary.c2be822309e7ed81d);
+        const handleName = copyDictionary.c2be822309e7ed81d;
+        const cap = center.clone().addScaledVector(axis, .088);
+        rod(from.toArray(), cap.toArray(), cane.radius, rubber, handleName);
+        for (const t of [.25,.50,.73]) {
+            const joint = from.clone().lerp(tip,t);
+            rod(joint.clone().addScaledVector(axis,-.007).toArray(),joint.addScaledVector(axis,.007).toArray(),.0105,silver,handleName);
+        }
+        ball(cap.toArray(),cane.radius,dark,handleName);
+        const loop = [[0,0,0],[.015,.016,-.026],[.038,-.016,-.092],[.041,-.09,-.094],[.026,-.077,-.065],[.01,-.014,-.024]]
+            .map(([x,y,z])=>cap.clone().add(new THREE.Vector3(caneSide*x,y,z)));
+        mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop,true),32,.0028,6,true),dark,[0,0,0],handleName).userData.part='cane-loop';
     }
     if (draft.showDimensions) {
         const points = [new THREE.Vector3(-hip / 2, pelvisY + .16, bodyZ + .2), new THREE.Vector3(hip / 2, pelvisY + .16, bodyZ + .2)], line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x167d73 }));
